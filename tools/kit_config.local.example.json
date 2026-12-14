@@ -1,0 +1,20 @@
+{
+  "_readme": [
+    "【模板】复制本文件为 kit_config.local.json（同一个目录），再改成这台机器的路径。",
+    "kit_config.local.json 不进 git 仓库；本模板进仓库。",
+    "",
+    "pstack：cursor/plugins 的 clone 位置（土豆姐的 skill 在其中的 pstack/skills）",
+    "matt ：mattpocock/skills 的 clone 位置（skill 在其中的 skills/）",
+    "",
+    "也可以不填路径，改用环境变量：",
+    "    setx DSH_SKILLS_UPSTREAM_ROOT \"E:\\code\\upstream\"",
+    "该目录下放两个 clone：plugins\\ 和 skills\\",
+    "",
+    "pruned 不用管，由 tools/prune_skills.py 自动维护。"
+  ],
+  "upstream_repos": {
+    "pstack": "D:/projects/plugins",
+    "matt": "D:/projects/skills"
+  },
+  "pruned": []
+}

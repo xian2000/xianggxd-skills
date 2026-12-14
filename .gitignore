@@ -1,0 +1,27 @@
+# 运行产物（每次都重新生成）
+build/
+upstream/
+
+# which-skill 安装时打包进 skill 目录的副本；源文件在根目录和 tools/
+skills/*/skill_catalog.json
+skills/*/SKILLS-CN.md
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+
+# 每台机器不同的设置（上游仓库路径、本机精简掉的 skill）
+tools/kit_config.local.json
+
+# 绝不提交密钥
+.env
+.env.*
+*.pem
+*.key

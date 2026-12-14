@@ -1,0 +1,20 @@
+{
+  "_comment": "Shared config for every machine. Machine specific settings (upstream clone paths, pruned skills) go in kit_config.local.json, which is not committed. Every tool reads config through tools/kit_paths.py only.",
+  "upstream_repos": {
+    "_comment": "Where each upstream clone lives is MACHINE SPECIFIC and lives in kit_config.local.json (not committed) or the DSH_SKILLS_UPSTREAM_ROOT env var. Here only the layout inside each clone.",
+    "pstack_skills_subpath": "pstack/skills",
+    "matt_skills_subpath": "skills"
+  },
+  "renames": {
+    "tdd": "poteto-tdd",
+    "teach": "poteto-teach"
+  },
+  "_renames_comment": "Upstream skill name -> installed name. A pstack skill that collides with a Matt skill of the same name gets a poteto- prefix; Matt's keeps the plain name.",
+  "skip": [
+    "git-guardrails-claude-code",
+    "migrate-to-shoehorn",
+    "scaffold-exercises",
+    "setup-pre-commit"
+  ],
+  "_skip_comment": "Never installed: Claude Code specific config, one-off migrations, exercise scaffolds."
+}

@@ -1,0 +1,133 @@
+"""End-to-end acceptance check for the skills-kit. Exits 1 if anything is wrong."""
+
+import hashlib
+import json
+import os
+import pathlib
+import re
+import subprocess
+import sys
+
+KIT = pathlib.Path(__file__).resolve().parent.parent
+ROOT = pathlib.Path.home() / ".agents" / "skills"
+sys.path.insert(0, str(KIT / "tools"))
+from scan_skill_bodies import check  # noqa: E402
+from kit_paths import PS_REPO, MT_REPO, PS, MT, RENAME, PRUNED, KIT  # noqa: E402
+
+ok = True
+
+
+def line(label, good, detail=""):
+    global ok
+    ok = ok and good
+    print(f"[{'PASS' if good else 'FAIL'}] {label}" + (f"  {detail}" if detail else ""))
+
+
+def norm(p: pathlib.Path) -> bytes:
+    return p.read_bytes().replace(b"\r\n", b"\n").rstrip()
+
+
+def fm(text: str):
+    t = text.lstrip("\ufeff").replace("\r\n", "\n")
+    m = re.match(r"^---\n(.*?)\n---", t, re.S)
+    return m.group(1) if m else ""
+
+
+def is_manual(p: pathlib.Path) -> bool:
+    return bool(re.search(r"^disable-model-invocation:[ \t]*true", fm(p.read_text(encoding="utf-8")), re.M | re.I))
+
+
+installed = {d.name for d in ROOT.iterdir() if d.is_dir() and (d / "SKILL.md").is_file()}
+ps_names = {d.name for d in PS.iterdir() if (d / "SKILL.md").is_file()}
+# expected = every pstack skill (renamed where needed) + every installed matt category + which-skill
+_exp = {RENAME.get(n, n) for n in ps_names}
+_exp |= {p.parent.name for c in ("engineering", "productivity", "in-progress") for p in MT.glob(f"{c}/*/SKILL.md")}
+_exp.add("which-skill")
+line("installed set == pstack(60) + matt(36) + which-skill", installed == _exp,
+     f"actual {len(installed)}, expected {len(_exp)}; unexpected {sorted(installed - _exp)}; missing {sorted(_exp - installed)}")
+ps_installed = {RENAME.get(n, n) for n in ps_names}
+line("pstack: all 60 installed (colliding ones renamed)", ps_installed <= installed, f"missing {sorted(ps_installed - installed)}")
+mt_names = {p.parent.name for c in ("engineering", "productivity", "in-progress") for p in (MT / c).glob("*/SKILL.md")}
+line("matt: 36 installed (engineering+productivity+in-progress)", mt_names <= installed, f"missing {sorted(mt_names - installed)}")
+
+# --- patches really applied, byte-exact against the good upstream revision ---
+good = {
+    "principle-exhaust-the-design-space": "45c66fde",
+    "principle-migrate-callers-then-delete-legacy-apis": "e8d856f0",
+}
+for s, rev in good.items():
+    up = subprocess.run(["git", "-C", str(PS_REPO), "show", f"{rev}:pstack/skills/{s}/SKILL.md"], capture_output=True).stdout
+    line(f"patched body == upstream full version: {s}", norm(ROOT / s / "SKILL.md") == up.replace(b"\r\n", b"\n").rstrip())
+sp = (ROOT / "setup-pstack" / "SKILL.md").read_text(encoding="utf-8")
+line("setup-pstack is manual-only in DSH", is_manual(ROOT / "setup-pstack" / "SKILL.md"))
+a = fm(sp).replace("\r", "")
+b = fm((PS / "setup-pstack" / "SKILL.md").read_text(encoding="utf-8")).replace("\r", "")
+line("setup-pstack differs from upstream by exactly that one line", a == b + "\ndisable-model-invocation: true" and sp.count("disable-model-invocation") == 1)
+
+# --- the four restored skills are byte-identical to upstream and auto-visible ---
+for s in ("prototype", "diagnosing-bugs", "research", "perfect-docs"):
+    up = next(p for p in MT.rglob("SKILL.md") if p.parent.name == s)
+    same = norm(ROOT / s / "SKILL.md") == norm(up)
+    line(f"restored to upstream & auto-visible: {s}", same and not is_manual(ROOT / s / "SKILL.md"))
+
+# --- nothing else drifted from upstream, except by design ---
+expected_drift = set(good) | {"setup-pstack", "which-skill"} | set(RENAME.values())
+# names owned by Matt even though pstack has a skill of the same name
+matt_owned = {p.parent.name for p in MT.rglob("SKILL.md")}
+drift = []
+for name in sorted(installed - expected_drift):
+    mine = ROOT / name
+    inv = {v: k for k, v in RENAME.items()}
+    if name in inv:
+        src = PS / inv[name]
+    elif name in ps_names and name not in matt_owned:
+        src = PS / name
+    elif name in matt_owned:
+        src = next(p for p in MT.rglob("SKILL.md") if p.parent.name == name).parent
+    else:
+        continue  # not from either upstream (DSH built-ins etc.)
+    if not src.is_dir():
+        continue
+    mine_files = {str(p.relative_to(mine)).replace("\\", "/"): p for p in mine.rglob("*") if p.is_file()}
+    src_files = {str(p.relative_to(src)).replace("\\", "/"): p for p in src.rglob("*") if p.is_file()}
+    if set(mine_files) != set(src_files) or any(norm(mine_files[k]) != norm(src_files[k]) for k in mine_files):
+        drift.append(name)
+line("no unexpected drift from upstream", not drift, f"drifted: {drift}")
+
+# --- body integrity over everything installed ---
+flagged = {d.name: p for d in sorted(ROOT.iterdir()) if d.is_dir() and (d / "SKILL.md").is_file() for p in check(d / "SKILL.md")}
+line("no truncated skill bodies", not flagged, str(flagged))
+
+# --- catalog matches reality ---
+cat = json.loads((KIT / "tools" / "skill_catalog.json").read_text(encoding="utf-8"))
+line("catalog covers every installed skill", {r["n"] for r in cat} == installed, f"catalog {len(cat)}")
+wrong = [r["n"] for r in cat if (r["v"] == "manual") != is_manual(ROOT / r["n"] / "SKILL.md")]
+line("catalog auto/manual flags are correct", not wrong, str(wrong))
+auto = sorted(r["n"] for r in cat if r["v"] == "auto")
+line("auto-visible == expected 13", auto == sorted(["cinecode-blind-none"][:0] + ["code-review", "codebase-design", "diagnosing-bugs", "domain-modeling", "grilling", "perfect-docs", "pr", "prototype", "research", "tdd", "which-skill", "wizard", "writing-for-agents"]), " ".join(auto))
+
+# --- bundled copies inside which-skill are current ---
+ws = ROOT / "which-skill"
+line("which-skill bundles a current catalog", (ws / "skill_catalog.json").is_file() and json.loads((ws / "skill_catalog.json").read_text(encoding="utf-8")) == cat)
+hb = KIT / "SKILLS-CN.md"
+line("which-skill bundles the handbook", (ws / "SKILLS-CN.md").is_file() and norm(ws / "SKILLS-CN.md") == norm(hb), "" if (ws / "SKILLS-CN.md").is_file() else "not bundled yet")
+
+# --- candidate patches are NOT auto-applied ---
+line("candidate patches stay out of patches/", not list((KIT / "patches").glob("*.patch")) or all("guard-the-context" not in p.name and "laziness" not in p.name for p in (KIT / "patches").glob("*.patch")))
+line("3 active patches", len(list((KIT / "patches").glob("*.patch"))) == 3, str(sorted(p.name for p in (KIT / "patches").glob("*.patch"))))
+
+# --- optional-skills config is coherent with the dependency graph ---
+import subprocess
+subprocess.run([sys.executable, str(KIT / "tools" / "skill_deps.py"), "--json"], capture_output=True, cwd=str(KIT))
+opt = json.loads((KIT / "tools" / "optional_skills.json").read_text(encoding="utf-8"))
+deps = {r["name"]: set(r["referenced_by"]) - {"which-skill", "poteto-help", "ask-matt"} for r in json.loads((KIT / "build" / "deps.json").read_text(encoding="utf-8"))}
+prot = {x["name"] for x in opt.get("protected", [])}
+listed = {e["name"] for g in opt["groups"].values() for e in g["optional"]}
+line("every optional entry is installed or pruned on this machine", listed <= (installed | PRUNED), f"unknown {sorted(listed - installed - PRUNED)}")
+line("optional and protected are disjoint", not (set(listed) & prot))
+unknown_prot = sorted(prot - installed)
+line("every protected entry is an installed skill", not unknown_prot, str(unknown_prot))
+line("pruned list matches reality (in the list <=> not installed)", PRUNED == {n for n in listed if n not in installed}, f"pruned: {sorted(PRUNED)}")
+
+print("\nRESULT:", "ALL PASS" if ok else "FAILURES ABOVE")
+sys.exit(0 if ok else 1)
