@@ -67,6 +67,9 @@ def main() -> int:
         })
 
     if "--json" in sys.argv:
+        out = pathlib.Path(__file__).resolve().parent.parent / "build" / "deps.json"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
         print(json.dumps(rows, ensure_ascii=False, indent=1))
         return 0
 

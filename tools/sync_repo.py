@@ -36,19 +36,33 @@ def git(*args, check=False):
     return r
 
 
+def _norm(data: bytes) -> bytes:
+    """Line endings are not content: CRLF vs LF must never count as a change."""
+    return data.replace(b"\r\n", b"\n")
+
+
 def changed_files() -> list:
-    """Tracked-or-addable files whose CONTENT differs from HEAD. Untracked new files count."""
+    """Files whose CONTENT differs from HEAD, ignoring line endings.
+
+    Untracked new files count as changed. A file git reports as modified only
+    because of CRLF/LF is filtered out, so regenerating a file with identical
+    content never produces a commit (otherwise every machine would fight the
+    others with whitespace-only commits).
+    """
     out = []
     r = git("status", "--porcelain", "--untracked-files=all")
     for line in r.stdout.splitlines():
         code, path = line[:2], line[3:]
         if not path or path.endswith("/"):
             continue
-        top = path.replace("\\", "/").split("/")[0]
-        if top in NEVER or path.replace("\\", "/") in NEVER:
+        p = path.replace("\\", "/")
+        if p.split("/")[0] in NEVER or p in NEVER or p.endswith(".pyc"):
             continue
-        if path.endswith(".pyc"):
-            continue
+        f = KIT / path
+        if code.strip() in ("M", "MM", "AM", "T") and f.is_file():
+            head = git("show", f"HEAD:{p}")
+            if head.returncode == 0 and _norm(head.stdout.encode("utf-8")) == _norm(f.read_bytes()):
+                continue  # line endings only
         out.append((code.strip(), path))
     return out
 

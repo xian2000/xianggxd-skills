@@ -1,0 +1,15 @@
+# 行尾规则：多台机器（Windows / Linux / macOS）协作时，避免"内容没变只是行尾变了"的假提交。
+# 仓库里统一存 LF；检出时按各平台需要转换。
+* text=auto eol=lf
+
+# Windows 批处理必须是 CRLF，否则 cmd 可能解析异常
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# 补丁文件：行尾必须与被打补丁的目标文件一致，不做任何转换
+*.patch -text
+
+# 生成的数据文件固定 LF，这样重新生成后不会产生仅行尾不同的 diff
+*.json text eol=lf
+*.md text eol=lf
+*.py text eol=lf
