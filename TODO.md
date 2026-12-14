@@ -38,18 +38,13 @@ python tools\prune_skills.py --restore <skill名>              :: 反悔
 
 **没有放进清单的**：11 个 `principle-*` 叶子（不自动可见、无人依赖，但每个不到 1KB，是土豆姐原则体系的骨架）。要删可自行加进某个组。
 
-### 3. 把本地的提交推送到 GitHub
+### 3. 推送状态：已完成
 
-本地 `main` 已经有 3 个提交（首次导入、行尾修复等），**远端还停在 Initial commit**。原因是这台机器上 DSH 的沙箱连不上 `github.com`，
-自动推送每次都会停在「已提交、未推送」。在普通终端里执行一次即可：
+候选补丁在内的全部内容已在 GitHub 上：远端 `main` 与本地一致（2026-12-15 核实）。
+每日任务的自动推送可用，不需要再手动推。
 
-```bat
-cd /d D:\projects\xianggxd-skills
-git push origin main
-```
-
-如果希望每日任务真的能自动推送，需要让运行 DSH 的这个会话能访问 GitHub（开代理，或把代理配进 git）。
-在那之前，自动推送会一直是「本地提交 + 会话里提醒你去推」。
+日常只需要知道：有待你审查的事项时，任务会**只提交不推送**并在会话里提醒你；
+处理完后运行 `python tools\sync_repo.py` 即可推上去。
 
 ### 4. 受限的 skill：逐个判断，按机器取舍
 
@@ -141,3 +136,7 @@ B 级建议保留。
 - `which-skill` 目录里打包着 `skill_catalog.json` 和 `SKILLS-CN.md` 的副本。改了这两份之后要运行 `python tools\install_kit_skills.py` 重新打包。
 - `prune_skills.py` 删除和恢复后会自动重建目录；其它情况下如果改了已安装的 skill，运行 `python tools\build_catalog.py --check` 确认目录没过期。
 - 新装或删除 skill 后要**重启 DSH 或新开会话**才生效。
+- 行尾不算内容变化。仓库用 `.gitattributes` 统一存 LF（`.cmd`/`.bat` 用 CRLF，`.patch` 不转换），
+  同步脚本比较内容时会忽略行尾。所以重新生成一个内容相同的文件**不会**产生提交。如果发现「每天一个内容相同的提交」，
+  先查 `.gitattributes` 在不在，再运行 `git add --renormalize .`。
+- `build{BS}deps.json`（skill 依赖图）由 `skill_deps.py --json` 或 `verify_kit.py` 自动生成，新机器上第一次运行不必手动创建。
