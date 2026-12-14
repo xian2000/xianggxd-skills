@@ -38,9 +38,92 @@ python tools\prune_skills.py --restore <skill名>              :: 反悔
 
 **没有放进清单的**：11 个 `principle-*` 叶子（不自动可见、无人依赖，但每个不到 1KB，是土豆姐原则体系的骨架）。要删可自行加进某个组。
 
-### 3. 首次推送到 GitHub
+### 3. 把本地的提交推送到 GitHub
 
-仓库 `xian2000/xianggxd-skills`，clone 在 `D:\projects\xianggxd-skills`。只需手动推这一次，之后每日任务会自动推送变化。步骤见 README「在新电脑上安装」和仓库目录里的 `PUSH-COMMANDS.txt`。
+本地 `main` 已经有 3 个提交（首次导入、行尾修复等），**远端还停在 Initial commit**。原因是这台机器上 DSH 的沙箱连不上 `github.com`，
+自动推送每次都会停在「已提交、未推送」。在普通终端里执行一次即可：
+
+```bat
+cd /d D:\projects\xianggxd-skills
+git push origin main
+```
+
+如果希望每日任务真的能自动推送，需要让运行 DSH 的这个会话能访问 GitHub（开代理，或把代理配进 git）。
+在那之前，自动推送会一直是「本地提交 + 会话里提醒你去推」。
+
+### 4. 受限的 skill：逐个判断，按机器取舍
+
+「受限」不是一句话，分三个等级。下面每一条都对照已安装的 SKILL.md 核实过（2026-12-15），
+写明了依赖什么、在你这台机器上是否可用、能不能解决。
+
+#### A 级：确定不可用，且无法解决（建议删，除非你同时用 Cursor）
+
+它们读取 Cursor 的会话记录目录。本机 `~/.cursor/projects`、`~/.cursor/skills`、`~/.cursor/rules` **都不存在**。
+
+| skill | 依赖什么 | 删了的后果 |
+| --- | --- | --- |
+| `recall` | 读 `~/.cursor/projects/` 的会话转录 | Matt 的 `teach`、`triage` 会把它当作「可选的深挖步骤」引用，少了这一步不影响主体 |
+| `show-me-your-work` | 读 `~/.cursor/projects/` 维护决策日志 | 只被 `poteto-mode`、`figure-it-out` 引用 |
+| `automate-me` | 读 `~/.cursor/projects/`，往 `~/.cursor/skills/` 写 | 只被 `recall` 引用 |
+| `reflect` | 读 `~/.cursor/skills/` | 只被 `setup-pstack` 引用 |
+| `make-bot-ui` | Cursor 的 automations + webhook + Tailscale | 无人依赖 |
+
+另有 `setup-pstack`：它只写 `~/.cursor/rules/pstack-models.mdc`，在 DSH 里是空操作（本地补丁已让它不占上下文）。无人依赖时可删。
+
+#### B 级：核心能用，只有一步要手工替代（建议保留）
+
+它们主体是纯提示词，只有「派子代理」这一步写的是 Cursor 的语法。
+
+| skill | 哪一步受限 | 怎么办 |
+| --- | --- | --- |
+| `no-comments` | 用 `subagent_type: "comment-sicko"` 派一个审查子代理 | 让 AI 直接按 `comment-sicko` 的要求做，不派子代理。见下方「可解决」 |
+| `interrogate` | 走 `arena` 的流程派多个对手子代理 | 同上；或减少对手数量、串行执行 |
+| `arena`、`swarm` | 用 Cursor 的 `Task` + 写死的模型名（`claude-opus-5-5-…`） | 让 AI 用 DSH 的子代理工具，模型名换成你有的 |
+
+这几个的价值在「怎么组织工作」（评分标准、对手式评审、切片并行），而不在 Cursor 的调用方式。模型读到指令后通常能临场适配。
+
+#### C 级：需要额外软件（装了就能用）
+
+| skill | 需要什么 | 体积 | 说明 |
+| --- | --- | --- | --- |
+| `statechart` | TLA+（Java）、Lean 4、Node | **4.6 MB**，占全部 skill 约 40% | 形式化验证状态机。做协议、并发、工作流状态设计时才有用。被 `create-formal-verification-skill` 引用，默认拦截，确认不用可 `--force` |
+| `ketchup-video` | 依赖 `ketchup`；要录制屏幕 | 小 | 把一次工作过程做成带字幕的短视频。它基于 `ketchup`，而 `ketchup` 又依赖 `poteto-mode` 的调度 |
+| `poteto-mode` 的脚本 | bun + npm 包 | 198 KB | 只有 `scripts/watch-pr` 需要 bun，不运行它不影响 skill 其它部分 |
+
+#### 不算「Cursor 专用」，之前归错了的
+
+- `figure-it-out`：不依赖任何 Cursor 路径或子代理类型，只是和 `poteto-mode` 的流程概念绑定。可正常使用。
+- `poteto-mode`：在 DSH 里**调度能力落空**，但 `SKILL.md` 里的工作风格要求和 `playbooks/` 是通用文字。
+  **不要删**：`no-prose` 第 3 步要读它的 `playbooks/eval.md`。
+
+#### 一个可以解决的限制（还没做）
+
+`no-comments` 和 `poteto-mode` 要派的子代理，定义在上游仓库的 `pstack/agents/` 目录里（`comment-sicko.md`、`poteto-agent.md`），
+**这两个文件当初没有安装**（它们不是 skill，安装器只认带 `SKILL.md` 的目录）。
+
+- **能解决的部分**：把这两个文件装进来，AI 派子代理时就能把对应文件的内容作为指令交给它。相当于手工实现 `subagent_type`。
+- **解决不了的**：DSH 的子代理工具没有「类型」参数（只有 `provider`、`model`、`reasoning_effort`、`name`、`cwd`），
+  所以只能由模型每次临场把文件内容贴进子代理的指令里，不能像 Cursor 那样按名字自动加载。
+
+要做的话：把两个 `.md` 复制成 skill（各加一个 `SKILL.md` 入口），或者写进 DSH 的子代理预设。这是一个独立的小任务。
+
+#### 怎么按机器取舍
+
+不同机器情况不同，所以取舍**不进仓库**，每台机器各自执行：
+
+```bat
+python tools\prune_skills.py --list                          看候选和理由
+python tools\prune_skills.py --group default --apply         实验性、场景窄的
+python tools\prune_skills.py --group cursor-only --apply     上面 A 级为主
+python tools\prune_skills.py --restore <skill名>             反悔
+```
+
+工具会拒绝删除「被保留下来的 skill 依赖」的那些，并说明是谁依赖它，所以不必背上面的表。
+删掉的记录在本机的 `tools\kit_config.local.json` 的 `pruned` 里，不会被每日更新装回来，也不影响别的机器。
+
+建议的取舍顺序：先删 A 级（确定不可用）→ 再按体积删 `statechart`（如果不做形式化验证）→ 最后按喜好删实验性的。
+B 级建议保留。
+
 
 ## 已知限制
 

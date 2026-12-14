@@ -10,31 +10,16 @@
     "标记只需要在 optional 里加一行名字，理由写清楚。删掉的 skill 不会被每日更新任务装回来（SKIP_ON_PRUNE 记住了它们）。",
     "",
     "这不是「官方建议」：哪些 skill 你用不上只有你知道。下面 default 组里预置的是按客观信号筛出的候选，",
-    "不是必须删的。"
+    "这不是「官方建议」：哪些 skill 你用不上只有你知道。default 组是按客观信号筛出的候选，不是必须删的。受限 skill 的逐个核实与取舍建议见 TODO.md 第 4 节。"
   ],
   "groups": {
     "default": {
-      "_why": "候选：模型本来就看不到（需点名）、且主要是实验性或场景很窄的 skill。删掉不影响任何自动可见的能力。这些不是「必须删」，只是删了最不心疼的一批。",
+      "_why": "实验性（in-progress）或场景很窄的 skill。模型本来就看不到它们（需点名），删掉不影响任何自动可见的能力。这些不是「必须删」，只是删了最不心疼的一批。详见 TODO.md 第 4 节。",
       "optional": [
         {
-          "name": "make-bot-ui",
-          "size_kb": 12,
-          "reason": "依赖 Cursor 的 automations + webhook，DSH 里不可用"
-        },
-        {
-          "name": "ketchup-video",
+          "name": "blast-radius",
           "size_kb": 8,
-          "reason": "生成视频，需要 ffmpeg 等外部工具"
-        },
-        {
-          "name": "claude-handoff",
-          "size_kb": 6,
-          "reason": "Claude Code 专用：把会话交接给 CLAUDE.md"
-        },
-        {
-          "name": "loop-me",
-          "size_kb": 4,
-          "reason": "实验性（in-progress）；依赖 Cursor 的 /loop"
+          "reason": "改动影响面分析，依赖 Cursor 子代理。无人依赖"
         },
         {
           "name": "chief-of-staff",
@@ -42,9 +27,44 @@
           "reason": "实验性（in-progress）；编排其它 skill 的工作流"
         },
         {
+          "name": "claude-handoff",
+          "size_kb": 6,
+          "reason": "实验性（in-progress）；Claude Code 专用，把会话交接写进 CLAUDE.md"
+        },
+        {
+          "name": "grill-me",
+          "size_kb": 8,
+          "reason": "非代码场景的 grilling；与 grilling（自动可见）功能重叠"
+        },
+        {
+          "name": "ketchup",
+          "size_kb": 6,
+          "reason": "依赖 poteto-mode 的调度和 Cursor 子代理；被 ketchup-video 引用（两个一起删才干净）"
+        },
+        {
+          "name": "loop-me",
+          "size_kb": 4,
+          "reason": "实验性（in-progress）；依赖 Cursor 的 /loop"
+        },
+        {
+          "name": "setup-ts-deep-modules",
+          "size_kb": 10,
+          "reason": "实验性（in-progress）；TS 项目的初始化向导"
+        },
+        {
           "name": "software-factory",
           "size_kb": 42,
           "reason": "实验性（in-progress）；接管整个开发流程的重型工作流"
+        },
+        {
+          "name": "to-questionnaire",
+          "size_kb": 8,
+          "reason": "把问题变成问卷发给别人，使用场景很窄"
+        },
+        {
+          "name": "wait-what",
+          "size_kb": 6,
+          "reason": "实验性（in-progress）；回看会话上下文的辅助"
         },
         {
           "name": "writing-beats",
@@ -60,101 +80,81 @@
           "name": "writing-shape",
           "size_kb": 6,
           "reason": "实验性（in-progress）；写作风格片段"
-        },
-        {
-          "name": "setup-ts-deep-modules",
-          "size_kb": 10,
-          "reason": "实验性（in-progress）；TS 项目的初始化向导"
-        },
-        {
-          "name": "wait-what",
-          "size_kb": 6,
-          "reason": "实验性（in-progress）；回看会话上下文的辅助"
-        },
-        {
-          "name": "to-questionnaire",
-          "size_kb": 8,
-          "reason": "把问题变成问卷发给别人，使用场景很窄"
-        },
-        {
-          "name": "blast-radius",
-          "size_kb": 8,
-          "reason": "改动影响面分析，依赖 Cursor 子代理"
-        },
-        {
-          "name": "ketchup",
-          "size_kb": 6,
-          "reason": "依赖 poteto-mode 的调度和 Cursor 子代理；被 ketchup-video 引用（ketchup-video 也在清单里，一起删才干净）"
-        },
-        {
-          "name": "grill-me",
-          "size_kb": 8,
-          "reason": "非代码场景的 grilling；与 grilling（自动可见）功能重叠，Matt 的 README 把两者列为同一用途"
         }
       ]
     },
     "cursor-only": {
-      "_why": "在 DSH 里功能落空的 Cursor 专用 skill。保留它们无害（模型看不到），只占文件。其中几项仍被别的 skill 引用，理由里已注明。",
+      "_why": "在 DSH 里受限的 skill，按受限程度分 A/B/C 三级（见每条理由开头，详解在 TODO.md 第 4 节）。A 级确定不可用可删；B 级建议保留；C 级装了软件就能用。其中几项仍被别的 skill 引用，理由里已注明，工具也会拦。",
       "optional": [
-        {
-          "name": "poteto-mode",
-          "size_kb": 198,
-          "reason": "pstack 调度中枢，198KB，依赖 Cursor 的 Task/模型名。【不建议删】no-prose 第 3 步要读它的 playbooks/eval.md；另有 8 个 skill 引用它"
-        },
-        {
-          "name": "setup-pstack",
-          "size_kb": 9,
-          "reason": "只写 Cursor 配置文件，DSH 里是空操作"
-        },
         {
           "name": "arena",
           "size_kb": 8,
-          "reason": "多模型评审，依赖 Cursor 的模型名和 Task。注意 architect 会引用它"
-        },
-        {
-          "name": "swarm",
-          "size_kb": 8,
-          "reason": "并行子代理，依赖 Cursor 的 Task/cloud 环境。注意 technical-writing 会引用它"
-        },
-        {
-          "name": "interrogate",
-          "size_kb": 8,
-          "reason": "对手式评审，依赖 arena"
-        },
-        {
-          "name": "figure-it-out",
-          "size_kb": 8,
-          "reason": "路由到 poteto-mode 的工作流"
-        },
-        {
-          "name": "reflect",
-          "size_kb": 6,
-          "reason": "读取 Cursor 的会话记录目录"
-        },
-        {
-          "name": "recall",
-          "size_kb": 6,
-          "reason": "读取 Cursor 的会话记录目录，DSH 里不可用。注意 Matt 的 teach 和 triage 会引用它（作为可选的深挖步骤）"
+          "reason": "B 级：多模型评审，用 Cursor 的 Task 和写死的模型名。被 architect、interrogate 引用"
         },
         {
           "name": "automate-me",
           "size_kb": 8,
-          "reason": "从 Cursor 会话生成自动化"
+          "reason": "A 级：读 ~/.cursor/projects/、往 ~/.cursor/skills/ 写，本机都没有。只被 recall 引用"
         },
         {
-          "name": "show-me-your-work",
+          "name": "figure-it-out",
           "size_kb": 8,
-          "reason": "读取 Cursor 的会话记录目录"
+          "reason": "不依赖 Cursor 路径或子代理类型，只是绑定 poteto-mode 的流程。被 poteto-mode 引用。可正常使用，删它只是为了精简"
+        },
+        {
+          "name": "interrogate",
+          "size_kb": 8,
+          "reason": "B 级：对手式评审，走 arena 的流程。依赖 arena；只被 poteto-mode、setup-pstack 引用"
+        },
+        {
+          "name": "ketchup-video",
+          "size_kb": 8,
+          "reason": "C 级：把一次工作做成带字幕短视频，依赖 ketchup 和录屏。无人依赖"
+        },
+        {
+          "name": "make-bot-ui",
+          "size_kb": 12,
+          "reason": "A 级：依赖 Cursor 的 automations + webhook + Tailscale。无人依赖"
         },
         {
           "name": "no-comments",
           "size_kb": 4,
-          "reason": "依赖 Cursor 的子代理类型"
+          "reason": "B 级：主体是提示词，只有派 comment-sicko 子代理那一步是 Cursor 语法。只被 poteto-mode 引用。上游的 agents/comment-sicko.md 当初没装，装上可缓解"
+        },
+        {
+          "name": "poteto-mode",
+          "size_kb": 198,
+          "reason": "在 DSH 里调度能力落空，但工作风格要求和 playbooks/ 是通用文字。【不建议删】no-prose 第 3 步要读它的 playbooks/eval.md；另有 8 个 skill 引用它"
+        },
+        {
+          "name": "recall",
+          "size_kb": 6,
+          "reason": "A 级：读 ~/.cursor/projects/ 的会话转录，本机没有这个目录。Matt 的 teach、triage 会把它当可选的深挖步骤引用"
+        },
+        {
+          "name": "reflect",
+          "size_kb": 6,
+          "reason": "A 级：读 ~/.cursor/skills/，本机没有这个目录。只被 setup-pstack 引用"
+        },
+        {
+          "name": "setup-pstack",
+          "size_kb": 9,
+          "reason": "A 级：只写 ~/.cursor/rules/pstack-models.mdc，DSH 里是空操作（本地补丁已让它不占上下文）。只被 poteto-mode 引用"
+        },
+        {
+          "name": "show-me-your-work",
+          "size_kb": 8,
+          "reason": "A 级：读 ~/.cursor/projects/ 维护决策日志，本机没有这个目录。只被 poteto-mode、figure-it-out 引用"
         },
         {
           "name": "statechart",
           "size_kb": 735,
-          "reason": "需要 TLA+ / Lean 4 / bun 等重型工具；735KB，占全部 skill 体积约 40%。注意 create-formal-verification-skill 会引用它"
+          "reason": "C 级：需要 TLA+（Java）、Lean 4、Node。735KB，约占全部 skill 体积 40%。被 create-formal-verification-skill 引用"
+        },
+        {
+          "name": "swarm",
+          "size_kb": 8,
+          "reason": "B 级：切片并行，用 Cursor 的 Task/cloud 环境。被 technical-writing 引用"
         }
       ]
     }
@@ -206,6 +206,6 @@
     }
   ],
   "_candidates_not_listed": {
-    "_why": "还有 11 个 principle-* 也是叶子且不自动可见（principle-attack-the-premise、boundary-discipline、exhaust-the-design-space、experience-first、explain-the-number、make-operations-idempotent、never-block-on-the-human、outcome-oriented-execution、separate-before-serializing-shared-state、test-behavior-not-implementation、type-system-discipline）。每个不到 1KB，是土豆姐原则体系的主体，故意没放进清单——要用 poteto-mode 的话这些是它的骨架。想删可自行加入某个组。"
+    "_why": "还有 11 个 principle-* 也是叶子且不自动可见（principle-attack-the-premise、boundary-discipline、exhaust-the-design-space、experience-first、explain-the-number、make-operations-idempotent、never-block-on-the-human、outcome-oriented-execution、separate-before-serializing-shared-state、test-behavior-not-implementation、type-system-discipline）。每个不到 1KB，是土豆姐原则体系的骨架，故意没放进清单。想删可自行加入某个组。"
   }
 }
