@@ -39,12 +39,19 @@ def is_manual(p: pathlib.Path) -> bool:
 
 installed = {d.name for d in ROOT.iterdir() if d.is_dir() and (d / "SKILL.md").is_file()}
 ps_names = {d.name for d in PS.iterdir() if (d / "SKILL.md").is_file()}
-# expected = every pstack skill (renamed where needed) + every installed matt category + which-skill
+# skills owned by this repo (which-skill, and anything the user distils later) live in skills/
+mine = {d.name for d in (KIT / "skills").iterdir() if d.is_dir() and (d / "SKILL.md").is_file()} if (KIT / "skills").is_dir() else set()
+# expected = every pstack skill (renamed where needed) + every installed matt category + this repo's own skills
 _exp = {RENAME.get(n, n) for n in ps_names}
 _exp |= {p.parent.name for c in ("engineering", "productivity", "in-progress") for p in MT.glob(f"{c}/*/SKILL.md")}
-_exp.add("which-skill")
-line("installed set == pstack(60) + matt(36) + which-skill", installed == _exp,
-     f"actual {len(installed)}, expected {len(_exp)}; unexpected {sorted(installed - _exp)}; missing {sorted(_exp - installed)}")
+_exp |= mine
+line(f"installed set == pstack({len(ps_names)}) + matt(36) + mine({len(mine)})",
+     installed == (_exp - PRUNED), f"actual {len(installed)}, expected {len(_exp - PRUNED)}; unexpected {sorted(installed - _exp)}; missing {sorted((_exp - PRUNED) - installed)}")
+for m in sorted(mine):
+    same = (KIT / "skills" / m).is_dir() and (ROOT / m).is_dir() and all(
+        norm(p) == norm(ROOT / m / p.relative_to(KIT / "skills" / m))
+        for p in (KIT / "skills" / m).rglob("*") if p.is_file() and p.name not in ("skill_catalog.json", "SKILLS-CN.md"))
+    line(f"own skill installed and identical to the repo copy: {m}", same or m in PRUNED)
 ps_installed = {RENAME.get(n, n) for n in ps_names}
 line("pstack: all 60 installed (colliding ones renamed)", ps_installed <= installed, f"missing {sorted(ps_installed - installed)}")
 mt_names = {p.parent.name for c in ("engineering", "productivity", "in-progress") for p in (MT / c).glob("*/SKILL.md")}
@@ -104,7 +111,17 @@ line("catalog covers every installed skill", {r["n"] for r in cat} == installed,
 wrong = [r["n"] for r in cat if (r["v"] == "manual") != is_manual(ROOT / r["n"] / "SKILL.md")]
 line("catalog auto/manual flags are correct", not wrong, str(wrong))
 auto = sorted(r["n"] for r in cat if r["v"] == "auto")
-line("auto-visible == expected 13", auto == sorted(["cinecode-blind-none"][:0] + ["code-review", "codebase-design", "diagnosing-bugs", "domain-modeling", "grilling", "perfect-docs", "pr", "prototype", "research", "tdd", "which-skill", "wizard", "writing-for-agents"]), " ".join(auto))
+# Auto-visible is not a fixed list: it is "no disable-model-invocation in the frontmatter".
+# Check the rule, and report the list so a change is visible. The pstack skills are all
+# manual-only by design (setup-pstack via a local patch), which is worth asserting.
+pstack_auto = sorted(r["n"] for r in cat if r["o"] == "pstack" and r["v"] == "auto")
+matt_auto = sorted(r["n"] for r in cat if r["o"] == "matt" and r["v"] == "auto")
+line("auto-visible set follows the frontmatter rule", auto == sorted(r["n"] for r in cat if not is_manual(ROOT / r["n"] / "SKILL.md")) if all((ROOT / r["n"] / "SKILL.md").is_file() for r in cat) else False)
+line("pstack skills are all manual-only in DSH", not pstack_auto, f"auto: {pstack_auto}")
+line("matt auto-visible skills are the 12 the author marks model-invoked", matt_auto == sorted(
+    ["code-review", "codebase-design", "diagnosing-bugs", "domain-modeling", "grilling", "perfect-docs",
+     "pr", "prototype", "research", "tdd", "wizard", "writing-for-agents"]), " ".join(matt_auto))
+print(f"       auto-visible now ({len(auto)}): {' '.join(auto)}")
 
 # --- bundled copies inside which-skill are current ---
 ws = ROOT / "which-skill"

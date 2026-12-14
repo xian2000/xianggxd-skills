@@ -13,8 +13,7 @@
   "skip": [
     "git-guardrails-claude-code",
     "migrate-to-shoehorn",
-    "scaffold-exercises",
-    "setup-pre-commit"
+    "scaffold-exercises"
   ],
-  "_skip_comment": "Never installed: Claude Code specific config, one-off migrations, exercise scaffolds."
+  "_skip_comment": "Never installed: Claude Code specific config, one-off migrations, exercise scaffolds. (setup-pre-commit was removed upstream in 665a2d0.)"
 }

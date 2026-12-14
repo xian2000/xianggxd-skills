@@ -1,11 +1,12 @@
 # dsh-skills-kit
 
-在 DSH（DeepSeek Harness）里使用两位作者共 96 个 agent skill 的一套工具：快速查询手册、选型工具、上游缺陷修复、每日自动更新。
+在 DSH（DeepSeek Harness）里使用 agent skill 的一套工具。它管三类东西：两位作者的 96 个 skill、你以后自己沉淀的 skill，以及让它们保持最新、能查得到、选得对的工具。
 
 - **土豆姐**（Lauren Tan / poteto）的 [pstack](https://github.com/cursor/plugins/tree/main/pstack/skills)：60 个（MIT）
 - **Matt Pocock** 的 [skills](https://github.com/mattpocock/skills)：36 个（MIT）
+- **你自己沉淀的 skill**：放在本仓库的 `skills\` 下，目前有 `which-skill`（选型工具）。
 
-两套里有 2 个同名但内容不同的 skill（`tdd`、`teach`）。土豆姐的版本装成 `poteto-tdd`、`poteto-teach`，Matt 的保留原名。规则只写在 `tools/kit_config.json` 一处，所有脚本都读它。
+两套里有 2 个同名但内容不同的 skill（`tdd`、`teach`）。土豆姐的版本装成 `poteto-tdd`、`poteto-teach`，Matt 的保留原名。规则只写在 `tools/kit_config.json` 一处，所有脚本都读它。 你自己的 skill 和它们并列，同样会被安装、检索和体检。
 
 ## 为什么需要它
 
@@ -28,7 +29,7 @@
 | --- | --- |
 | [SKILLS-CN.md](SKILLS-CN.md) | **快速查询手册**：36 个场景速查表、96 个 skill 全量索引、两位作者的设计思路、DSH 兼容性 |
 | [WORKFLOWS-CN.md](WORKFLOWS-CN.md) | **工作流指引**：七条常用流程、容易混淆的 skill 怎么选 |
-| `skills/which-skill/` | **选型工具**（本身是个 skill）：检索全部 skill 的描述后给建议，模型能自动触发 |
+| `skills\` | **本仓库自己的 skill**：`which-skill`（选型工具），以及你以后沉淀的 skill。放进来的每个文件夹都会被自动安装 |
 | `patches/` | **3 个本地补丁**：修复上游缺陷、适配 DSH，每日更新后自动重放 |
 | `patches/candidate/` | 备好但**未启用**的补丁，由你决定是否启用 |
 | `tools/` | 安装、更新、校验、导出、精简等脚本 |
@@ -37,7 +38,48 @@
 | [TODO.md](TODO.md) | **待办与遗留项**：等你决定的事、已知限制、维护提醒 |
 | `update.cmd` | 更新入口，定时任务和手动更新都调它 |
 
-仓库**不包含** skill 文件本体——它们属于两个上游项目。安装脚本从你的本地 clone 拉取。需要离线副本时用 `export_snapshot.py` 按需导出。
+两套上游的 skill 本体**不进**这个仓库——它们属于各自的项目，安装脚本从你的本地 clone 拉取（需要离线副本用 `export_snapshot.py` 导出）。
+你自己的 skill 则**就在**仓库里，随仓库走。
+
+## 自己沉淀的 skill 放哪
+
+`skills\<名字>\SKILL.md`。和 `which-skill` 并列，一个文件夹一个 skill：
+
+```
+skills\
+  which-skill\        选型工具（本仓库自带）
+  <你的 skill>\
+    SKILL.md        必需
+    其它文件        可选：参考资料、脚本、模板
+```
+
+**放进来就会自动生效**，不用改任何代码：
+
+- `python tools\install_kit_skills.py` 把 `skills\` 下的每个文件夹装到 `~/.agents/skills\`
+- `which-skill` 的检索目录会自动收录它，所以「帮我选个 skill」也能找到你的 skill
+- 每日更新任务不会动它（它不属于任何上游），体检会确认已安装的和仓库里的一致
+- 在另一台机器上 `git pull` 后运行 `update.cmd --no-fetch` 即可装上
+
+一个最简的 `SKILL.md`：
+
+```markdown
+---
+name: my-skill
+description: 一句话说清做什么、什么时候用。模型靠这句话决定要不要用它。
+---
+
+# 标题
+
+具体指令。
+```
+
+**要不要加 `disable-model-invocation: true`**：加了，就只能你点名时才用（「用 my-skill …」），不占模型上下文；
+不加，模型看到匹配的情形会自己用，但它的描述每一轮都在占上下文。经验法则：**每次都该由你决定何时触发的，加上；
+希望 AI 自动就懂的，不加。** 两套上游里 84 个加了、13 个没加。
+
+写 skill 本身有现成的帮手：对 DSH 说「用 writing-for-agents 帮我把这件事写成一个 skill」。
+
+什么值得沉淀、什么时候沉淀，见 [TODO.md](TODO.md) 的「沉淀 skill 的方法和时机」。
 
 ## 在新电脑上安装
 

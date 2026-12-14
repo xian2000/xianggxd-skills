@@ -40,12 +40,22 @@ def field(fm: str, key: str):
 
 
 def origin(name: str) -> str:
+    """pstack | matt | mine. 'mine' = a skill that lives in this repo under skills/.
+
+    Order matters for the two names both upstreams share (tdd, teach): the installed
+    `tdd`/`teach` are Matt's, and pstack's copies are installed under RENAME names.
+    So RENAME values are pstack, RENAME keys (plain tdd/teach) are matt, and only then
+    do we fall back to looking the name up in the upstream trees.
+    """
     if name in ALIAS:
         return ALIAS[name]
-    for tag, root in SOURCES.items():
-        if root.is_dir() and (root / name / "SKILL.md").is_file():
-            return tag
-        if root.is_dir() and any(root.glob(f"*/{name}/SKILL.md")):
+    if (KIT / "skills" / name / "SKILL.md").is_file():
+        return "mine"
+    if name in RENAME:
+        return "matt"
+    for tag in ("pstack", "matt"):
+        root = SOURCES[tag]
+        if root.is_dir() and ((root / name / "SKILL.md").is_file() or any(root.glob(f"*/{name}/SKILL.md"))):
             return tag
     return "other"
 

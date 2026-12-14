@@ -67,7 +67,7 @@
   "o": "matt",
   "v": "auto",
   "d": "Review the changes since a fixed point (commit, branch, tag, or merge-base) along two axes: Standards (does the code follow this repo's documented coding standards?) and Spec (does the code match what the originating issue/spec asked for?). Runs both reviews in parallel sub-agents and reports them side by side. Use when the user wants to review a branch, a PR, work-in-progress changes, or asks to \\\"review since X\\\".",
-  "body_chars": 6224
+  "body_chars": 6190
  },
  {
   "n": "codebase-design",
@@ -172,7 +172,7 @@
   "o": "matt",
   "v": "manual",
   "d": "Scan a codebase for deepening opportunities, present them as a visual HTML report, then grill through whichever one you pick.",
-  "body_chars": 5760
+  "body_chars": 5767
  },
  {
   "n": "in-your-own-words",
@@ -554,17 +554,17 @@
  },
  {
   "n": "tdd",
-  "o": "pstack",
+  "o": "matt",
   "v": "auto",
   "d": "Test-driven development. Use when the user wants to build features or fix bugs test-first, mentions \"red-green-refactor\", or wants integration tests.",
   "body_chars": 3746
  },
  {
   "n": "teach",
-  "o": "pstack",
+  "o": "matt",
   "v": "manual",
   "d": "Teach the user a new skill or concept, within this workspace.",
-  "body_chars": 9563
+  "body_chars": 9609
  },
  {
   "n": "technical-writing",
@@ -631,7 +631,7 @@
  },
  {
   "n": "which-skill",
-  "o": "other",
+  "o": "mine",
   "v": "auto",
   "d": "Help the user pick the right skill when they do not know which one to use, or want to know what skills exist. Use when the user asks \"which skill\", \"what skills do I have\", \"有没有 skill 能…\", \"不知道用哪个\", \"该用什么 skill\", or describes a goal and seems unaware a skill fits it. Searches the local skill catalog first, then asks at most 2-3 clarifying questions and recommends a skill with an exact phrase to say.",
   "body_chars": 2663
