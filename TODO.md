@@ -206,6 +206,14 @@ B 级建议保留。
 - `which-skill` 目录里打包着 `skill_catalog.json` 和 `SKILLS-CN.md` 的副本。改了这两份之后要运行 `python tools\install_kit_skills.py` 重新打包。
 - `prune_skills.py` 删除和恢复后会自动重建目录；其它情况下如果改了已安装的 skill，运行 `python tools\build_catalog.py --check` 确认目录没过期。
 - 新装或删除 skill 后要**重启 DSH 或新开会话**才生效。
+- 定时任务从 2026-12-16 起带 `--accept-updates` 运行：本地**没有**本地改动的 skill 如果落后于上游，会先备份到
+  `build\\backup\\<skill>.<日期>\\` 再替换为上游版，不停下来等确认。打过补丁的（`patches/` 里列出的）和
+  `KNOWN_LOCAL_EDITS` 里登记的不会被碰，仍走人工审查。注意它的范围是**当时所有落后的 skill**，不只是上一次报告里
+  列出的——所以可能出现「报告里没有、却被换了」的情况（2026-12-16 的 `setup-matt-pocock-skills` 就是：上游刚删了
+  symlink 那两行，拉取恢复后才比对出来）。这是正常行为，旧版在备份目录里。
+- 上游**改名**（如 `chief-of-staff → ea`）不会被自动识别，更新器把它报成「装了新的 + 旧的被上游删除」。
+  这是故意的：改名是应该让人知道的事，不要自动删旧名。处理方式：确认新名已装好后手动删旧目录，并把
+  `tools\\optional_skills.json` 里的登记改成新名，否则 `verify_kit.py` 会报 FAIL。
 - 行尾不算内容变化。仓库用 `.gitattributes` 统一存 LF（`.cmd`/`.bat` 用 CRLF，`.patch` 不转换），
   同步脚本比较内容时会忽略行尾。所以重新生成一个内容相同的文件**不会**产生提交。如果发现「每天一个内容相同的提交」，
   先查 `.gitattributes` 在不在，再运行 `git add --renormalize .`。
