@@ -22,9 +22,9 @@
           "reason": "改动影响面分析，依赖 Cursor 子代理。无人依赖"
         },
         {
-          "name": "chief-of-staff",
+          "name": "ea",
           "size_kb": 12,
-          "reason": "实验性（in-progress）；编排其它 skill 的工作流"
+          "reason": "实验性（in-progress）；编排其它 skill 的工作流。2026-12-15 上游由 chief-of-staff 改名为 ea"
         },
         {
           "name": "claude-handoff",
