@@ -287,7 +287,7 @@
 | skill | 一句话作用 | 何时用 | 自动可见 | 备注 |
 |---|---|---|---|---|
 | `software-factory` | 设计"软件工厂"的共享语言 | 设计 agent 流水线 | 否 | 实验性 |
-| `chief-of-staff` | 派子代理干活，用 wiki 记住教训 | 长期多会话的协调者 | 否 | 实验性；需后台子代理 |
+| `ea`（原 chief-of-staff） | 派子代理干活，用 wiki 记住教训 | 长期多会话的协调者 | 否 | 实验性；需后台子代理 |
 | `loop-me` | 拷问你，把重复流程写成 workflow spec | 想把生活里的循环自动化 | 否 | 实验性 |
 
 **代码库边界（1）**
@@ -397,10 +397,10 @@ Matt 小计：2 + 6 + 8 + 3 + 2 + 5 + 1 + 5 + 3 + 1 = **36**。
 **Matt 侧要注意的**
 
 - **先跑 `setup-matt-pocock-skills`** 再用 `to-spec`、`to-tickets`、`triage`、`wayfinder`、`code-review`、`implement-spec`、`implement`：它们都要知道 issue 跟踪器在哪。没有 GitHub 就选本地 markdown（写到 `.scratch/<feature>/`）。
-- **需要子代理**：`code-review`（并行两个）、`implement-spec`（实现者 + 合并者，各自 worktree）、`research`（后台）、`improve-codebase-architecture`（探索）、`grilling`（查事实）、`chief-of-staff`。DSH 有子代理工具，预计可用，并发能力未验证。
+- **需要子代理**：`code-review`（并行两个）、`implement-spec`（实现者 + 合并者，各自 worktree）、`research`（后台）、`improve-codebase-architecture`（探索）、`grilling`（查事实）、`ea`。DSH 有子代理工具，预计可用，并发能力未验证。
 - **Claude Code 命令**：`ask-matt` 里的 `/clear`、`/compact` 在 DSH 里没有同名命令，意思分别是"清空窗口"和"压缩上下文"，自己开新会话或手动说明。
 - **`prototype`、`diagnosing-bugs`、`research`、`perfect-docs`** 上游 README 归为"模型可调"。之前本机装的版本多出一行 `disable-model-invocation: true`（与作者本意不符），已恢复为和上游一致，现在**会自动触发**。
-- **in-progress 的 9 个是实验性的**：`loop-me`、`writing-beats`、`writing-fragments`、`writing-shape`、`claude-handoff`、`setup-ts-deep-modules`、`software-factory`、`chief-of-staff`、`perfect-docs`。上游说明它们"可能无预警地改动或消失"。
+- **in-progress 的 9 个是实验性的**：`loop-me`、`writing-beats`、`writing-fragments`、`writing-shape`、`claude-handoff`、`setup-ts-deep-modules`、`software-factory`、`ea`（原 chief-of-staff）、`perfect-docs`。上游说明它们"可能无预警地改动或消失"。
 - **会改代码、删文件的**：`correct`、`no-prose`、`implement`、`implement-spec`、`setup-ts-deep-modules`。跑之前确认工作区干净、可回滚。
 - **自动可见的 8 个 Matt skill** 不点名也可能被模型自己用。想强制走某个，仍然点名最稳。
 
@@ -448,7 +448,7 @@ Matt 小计：2 + 6 + 8 + 3 + 2 + 5 + 1 + 5 + 3 + 1 = **36**。
 | `benchmark-checklist` → P 验证与度量 | `poteto-help` → P 入口与导航 | `reframe` → P 理解需求与代码 |
 | `blast-radius` → P 理解需求与代码 | `poteto-mode` → P 入口与导航 | `research` → M 实现与验证 |
 | `bro` → P 协作与同步 | `poteto-tdd` → P 写代码 | `retro` → M 流程与复盘 |
-| `chief-of-staff` → M 自动化与工作流 | `poteto-teach` → P 入口与导航 | `setup-matt-pocock-skills` → M 导航与配置 |
+| `ea` → M 自动化与工作流 | `poteto-teach` → P 入口与导航 | `setup-matt-pocock-skills` → M 导航与配置 |
 | `claude-handoff` → M 交接协作与学习 | `pr` → M 实现与验证 ★ | `setup-pstack` → P 入口与导航 ★ |
 | `code-review` → M 实现与验证 ★ | `principle-attack-the-premise` → P 原则·Core | `setup-ts-deep-modules` → M 代码库边界 |
 | `codebase-design` → M 架构与领域语言 ★ | `principle-boundary-discipline` → P 原则·Architecture | `sharpen` → P 理解需求与代码 |

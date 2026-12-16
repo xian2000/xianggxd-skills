@@ -32,7 +32,7 @@ python tools\prune_skills.py --restore <skill名>              :: 反悔
 - 删掉的 skill **不会被每日更新装回来**（记在 `skip_on_prune`）。
 - `which-skill` 是每台机器本地的，删完后它的检索结果自动变短；手册 `SKILLS-CN.md` 仍然覆盖全部，作为总目录。
 
-**按客观信号，不删也不影响任何自动可见能力的候选**（都已放进 `default` 组）：实验性的 9 个 in-progress（`chief-of-staff`、`software-factory`、`writing-beats`、`writing-fragments`、`writing-shape`、`setup-ts-deep-modules`、`loop-me`、`wait-what`、`claude-handoff`），以及 `make-bot-ui`、`ketchup-video`、`to-questionnaire`、`blast-radius`、`grill-me`。约 144KB。
+**按客观信号，不删也不影响任何自动可见能力的候选**（都已放进 `default` 组）：实验性的 9 个 in-progress（`ea`（原 chief-of-staff）、`software-factory`、`writing-beats`、`writing-fragments`、`writing-shape`、`setup-ts-deep-modules`、`loop-me`、`wait-what`、`claude-handoff`），以及 `make-bot-ui`、`ketchup-video`、`to-questionnaire`、`blast-radius`、`grill-me`。约 144KB。
 
 **体积最大的一个**：`statechart`，735KB，占全部 skill 体积约 40%，需要 TLA+、Lean 4 才能跑。因为 `create-formal-verification-skill` 引用它，默认被拦，确认不用可以 `--force`。
 
