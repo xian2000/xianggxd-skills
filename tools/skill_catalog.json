@@ -49,13 +49,6 @@
   "body_chars": 148
  },
  {
-  "n": "chief-of-staff",
-  "o": "matt",
-  "v": "manual",
-  "d": "Delegate the work to fresh subagents and remember what it taught you in a dated wiki, so the next session picks up the thread.",
-  "body_chars": 4279
- },
- {
   "n": "claude-handoff",
   "o": "matt",
   "v": "manual",
@@ -112,6 +105,13 @@
   "body_chars": 3116
  },
  {
+  "n": "ea",
+  "o": "matt",
+  "v": "manual",
+  "d": "Your executive assistant: hand it anything, it remembers what it learns, and you never manage its context.",
+  "body_chars": 4373
+ },
+ {
   "n": "figure-it-out",
   "o": "pstack",
   "v": "manual",
@@ -158,7 +158,7 @@
   "o": "matt",
   "v": "manual",
   "d": "Implement a piece of work based on a spec or set of tickets.",
-  "body_chars": 553
+  "body_chars": 577
  },
  {
   "n": "implement-spec",
@@ -501,7 +501,7 @@
   "o": "matt",
   "v": "manual",
   "d": "Configure this repo for the engineering skills: set up its issue tracker, triage label vocabulary, and domain doc layout. Run once before first use of the other engineering skills.",
-  "body_chars": 7340
+  "body_chars": 7278
  },
  {
   "n": "setup-pstack",
