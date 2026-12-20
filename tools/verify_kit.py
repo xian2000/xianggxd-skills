@@ -59,8 +59,13 @@ line("matt: 36 installed (engineering+productivity+in-progress)", mt_names <= in
 
 # --- patches really applied, byte-exact against the good upstream revision ---
 good = {
+    # skill -> last upstream commit that still carried the full text (git log -1 <cut>^ -- <file>)
     "principle-exhaust-the-design-space": "45c66fde",
     "principle-migrate-callers-then-delete-legacy-apis": "e8d856f0",
+    "principle-guard-the-context-window": "b0b9c7a0",
+    "principle-laziness-protocol": "e8d856f0",
+    "principle-encode-lessons-in-structure": "00b14f1d",
+    "principle-type-system-discipline": "00b14f1d",
 }
 for s, rev in good.items():
     up = subprocess.run(["git", "-C", str(PS_REPO), "show", f"{rev}:pstack/skills/{s}/SKILL.md"], capture_output=True).stdout
@@ -129,9 +134,16 @@ line("which-skill bundles a current catalog", (ws / "skill_catalog.json").is_fil
 hb = KIT / "SKILLS-CN.md"
 line("which-skill bundles the handbook", (ws / "SKILLS-CN.md").is_file() and norm(ws / "SKILLS-CN.md") == norm(hb), "" if (ws / "SKILLS-CN.md").is_file() else "not bundled yet")
 
-# --- candidate patches are NOT auto-applied ---
-line("candidate patches stay out of patches/", not list((KIT / "patches").glob("*.patch")) or all("guard-the-context" not in p.name and "laziness" not in p.name for p in (KIT / "patches").glob("*.patch")))
-line("3 active patches", len(list((KIT / "patches").glob("*.patch"))) == 3, str(sorted(p.name for p in (KIT / "patches").glob("*.patch"))))
+# --- patches/candidate/ holds backups only: nothing there may duplicate an active patch ---
+def _target(p):
+    for ln in p.read_text(encoding="utf-8", errors="replace").splitlines():
+        if ln.startswith("+++ b/"):
+            return ln[6:].split("/")[0]
+    return None
+active_targets = {_target(p) for p in (KIT / "patches").glob("*.patch")}
+candidates = sorted(p.name for p in (KIT / "patches" / "candidate").glob("*.patch"))
+line("candidate patches stay out of patches/", all(_target(KIT / "patches" / "candidate" / n) not in active_targets for n in candidates), str(candidates))
+line("7 active patches", len(list((KIT / "patches").glob("*.patch"))) == 7, str(sorted(p.name for p in (KIT / "patches").glob("*.patch"))))
 
 # --- optional-skills config is coherent with the dependency graph ---
 import subprocess

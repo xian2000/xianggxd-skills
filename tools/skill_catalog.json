@@ -354,14 +354,14 @@
   "o": "pstack",
   "v": "manual",
   "d": "Apply when context is filling up: large outputs, long files, repeated reads, fan-out planning. Route bulk to subagents; keep summaries in the main thread, not raw payloads.",
-  "body_chars": 808
+  "body_chars": 680
  },
  {
   "n": "principle-laziness-protocol",
   "o": "pstack",
   "v": "manual",
   "d": "Apply when refactoring, evaluating diff size, or tempted to add abstractions, layers, or signal threading. Bias toward deletion and the smallest change that solves the problem.",
-  "body_chars": 1264
+  "body_chars": 1115
  },
  {
   "n": "principle-make-operations-idempotent",
