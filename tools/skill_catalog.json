@@ -312,7 +312,7 @@
   "o": "pstack",
   "v": "manual",
   "d": "Apply when you catch yourself writing the same instruction a second time, or notice a recurring correction. Encode the rule as a lint, metadata flag, runtime check, or script instead of more text.",
-  "body_chars": 272
+  "body_chars": 1715
  },
  {
   "n": "principle-exhaust-the-design-space",
@@ -354,14 +354,14 @@
   "o": "pstack",
   "v": "manual",
   "d": "Apply when context is filling up: large outputs, long files, repeated reads, fan-out planning. Route bulk to subagents; keep summaries in the main thread, not raw payloads.",
-  "body_chars": 260
+  "body_chars": 808
  },
  {
   "n": "principle-laziness-protocol",
   "o": "pstack",
   "v": "manual",
   "d": "Apply when refactoring, evaluating diff size, or tempted to add abstractions, layers, or signal threading. Bias toward deletion and the smallest change that solves the problem.",
-  "body_chars": 296
+  "body_chars": 1264
  },
  {
   "n": "principle-make-operations-idempotent",
@@ -451,8 +451,8 @@
   "n": "principle-type-system-discipline",
   "o": "pstack",
   "v": "manual",
-  "d": "Apply when designing types, reviewing a function signature, or writing code in any statically-typed language. Make illegal states unrepresentable, brand semantic primitives, parse external data at boundaries, exhaust variants, derive from authoritative schemas.",
-  "body_chars": 690
+  "d": "Apply when designing types, reviewing a function signature, or writing code in any statically-typed language. Make illegal states unrepresentable, brand semantic primitives, parse external data at boundaries, refuse to lie to the compiler, exhaust variants, derive from authoritative schemas.",
+  "body_chars": 3284
  },
  {
   "n": "prototype",
