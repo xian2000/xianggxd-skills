@@ -162,7 +162,7 @@
 
 | skill | 一句话作用 | 何时用 | 自动可见 | 备注 |
 |---|---|---|---|---|
-| `principle-laziness-protocol` | 偏向删除和最小改动 | 重构、diff 太大、想加抽象时 | 否 | 正文被上游精简删坏（5 条剩 2 条），候选补丁已备好（见第 6 部分） |
+| `principle-laziness-protocol` | 偏向删除和最小改动 | 重构、diff 太大、想加抽象时 | 否 | 正文被上游精简删坏（5 条剩 2 条），本地补丁 `0005` 已恢复（见第 6 部分） |
 | `principle-foundational-thinking` | 先定核心类型和数据结构 | 写逻辑之前 | 否 | |
 | `principle-redesign-from-first-principles` | 新需求当作第一天就有来重设计 | 往旧设计里塞新需求 | 否 | |
 | `principle-attack-the-premise` | 两个修法共用前提都败了，先测前提 | 修了几次都修不好 | 否 | |
@@ -179,7 +179,7 @@
 |---|---|---|---|---|
 | `principle-model-the-domain` | 把领域编进数据结构，删分支 | 有状态逻辑、if/else 泛滥 | 否 | |
 | `principle-boundary-discipline` | 只在系统边界校验，内部信任类型 | 接校验、错误处理、框架适配 | 否 | |
-| `principle-type-system-discipline` | 让非法状态不可表示 | 设计类型和签名 | 否 | TS 语法见 `typescript-best-practices`；正文被上游两轮精简删坏（8 条剩 3 条），候选补丁已备好（见第 6 部分） |
+| `principle-type-system-discipline` | 让非法状态不可表示 | 设计类型和签名 | 否 | TS 语法见 `typescript-best-practices`；正文被上游两轮精简删坏（8 条剩 3 条），本地补丁 `0007` 已恢复（见第 6 部分） |
 | `principle-make-operations-idempotent` | 重跑收敛到同一终态 | 命令、生命周期、会崩溃重试的循环 | 否 | |
 | `principle-migrate-callers-then-delete-legacy-apis` | 一波迁完调用方并删旧 API | 新内部 API 上线、旧调用方还在 | 否 | **本地已修复正文** |
 | `principle-separate-before-serializing-shared-state` | 先消除共享，再谈加锁 | 并发写同一文件/分支/键 | 否 | |
@@ -198,14 +198,14 @@
 
 | skill | 一句话作用 | 何时用 | 自动可见 | 备注 |
 |---|---|---|---|---|
-| `principle-guard-the-context-window` | 大块内容给子代理，主线程只留摘要 | 上下文快满 | 否 | 正文被上游精简删坏（4 条剩 1 条），候选补丁已备好（见第 6 部分） |
+| `principle-guard-the-context-window` | 大块内容给子代理，主线程只留摘要 | 上下文快满 | 否 | 正文被上游精简删坏（4 条剩 1 条），本地补丁 `0004` 已恢复（见第 6 部分） |
 | `principle-never-block-on-the-human` | 可逆的事直接做，再汇报 | 想问"要不要做 X"时 | 否 | 不可逆操作（强推、部署、删数据）仍要停 |
 
 **原则 · Meta（1）**
 
 | skill | 一句话作用 | 何时用 | 自动可见 | 备注 |
 |---|---|---|---|---|
-| `principle-encode-lessons-in-structure` | 同一指令写第二遍就改成 lint/脚本 | 第二次纠正同一件事 | 否 | `correct` 和 `no-prose` 的核心思想；正文被上游精简删坏（只剩悬空的第 3 步），候选补丁已备好（见第 6 部分） |
+| `principle-encode-lessons-in-structure` | 同一指令写第二遍就改成 lint/脚本 | 第二次纠正同一件事 | 否 | `correct` 和 `no-prose` 的核心思想；正文被上游精简删坏（只剩悬空的第 3 步），本地补丁 `0006` 已恢复（见第 6 部分） |
 
 土豆姐小计：3 + 6 + 5 + 3 + 6 + 4 + 2 + 5 + 1 = 35，加 24 条原则 = **59**。
 
@@ -409,26 +409,23 @@ Matt 小计：2 + 6 + 8 + 3 + 2 + 5 + 1 + 5 + 3 + 1 = **36**。
 
 ## 第 6 部分：维护
 
-**已本地修复的 3 处（补丁在 `skills-kit/patches/`，每日更新任务会自动重放）。**
+**已本地修复的 7 处（补丁在 `patches/`，每日更新任务会自动重放；`verify_kit.py` 每次核对已装正文与上游删前版本逐字节一致）。**
 
 | 补丁 | 改了什么 | 为什么 |
 | --- | --- | --- |
 | `0001-restore-principle-exhaust-the-design-space` | 恢复正文 | 上游提交 `08bd59b3` 删减时把规则、适用/不适用场景全删了，只剩一句指代不存在的 "It also applies to…" |
 | `0002-restore-principle-migrate-callers-then-delete-legacy-apis` | 恢复正文 | 上游提交 `99743e9c` 删减时把统领句和规则前三条删了，只剩第四条孤悬 |
 | `0003-hide-setup-pstack-in-dsh` | 加一行 `disable-model-invocation: true` | 它只写 Cursor 的配置文件，在 DSH 里是空操作，却自动占着上下文 |
+| `0004-restore-principle-guard-the-context-window` | 恢复正文 | 同一提交 `08bd59b3` 删掉了开头句和 4 条 Pattern 里的 3 条 |
+| `0005-restore-principle-laziness-protocol` | 恢复正文 | 同一提交 `08bd59b3` 删掉了开头句、3 条规则和判据 "The test" |
+| `0006-restore-principle-encode-lessons-in-structure` | 恢复正文 | 同一提交 `08bd59b3` 删掉了 3 步 Pattern、机制选择和反模式，只剩悬空的第 3 步；`no-prose` 第 2 步要用它 |
+| `0007-restore-principle-type-system-discipline` | 恢复正文 | `99743e9c`（PR #634）删了 8 条里的 5 条，含招牌的 "Make illegal states unrepresentable"；补丁同时撤回 `2f87c854` 对它的压缩 |
 
-补丁和上游历史上被删之前的完整版逐字节一致（已验证）。上游若再改动这些文件导致补丁打不上，更新任务**不会覆盖**已安装版本，会在 `build\REVIEW.md` 里报「补丁冲突」让你人工处理。
+补丁和上游历史上紧邻删除之前的完整版逐字节一致（`verify_kit.py` 核对）。上游若再改动这些文件导致补丁打不上，更新任务**不会覆盖**已安装版本，会在 `build\REVIEW.md` 里报「补丁冲突」让你人工处理。
 
-**待你决定的一处。** `patches/candidate/` 里有四个同类补丁，**没有启用**（不会自动应用）。它们都是上游「精简」提交删掉了规则本身、留下标题和一两句泛泛的话：
+**已全部启用（2026-12-20）。** 原先放在 `patches/candidate/` 的四个同类补丁已编为 `0004`–`0007` 启用，`candidate/` 现在为空。其中 `0004`、`0005` 按紧邻删除之前的版本重新生成：之前备好的版本多撤回了作者更早两次有意的删改（#419 删掉 "Don't read what you won't use"，#329 把 "Prime directive" 改写为 "The test"），现在只撤回真正的删坏。
 
-| 候选补丁 | 删后现状 | 删它的上游提交 |
-| --- | --- | --- |
-| `restore-principle-guard-the-context-window` | 4 条规则剩 1 条，开头句也没了 | `08bd59b3`（PR #571，2026-10-11） |
-| `restore-principle-laziness-protocol` | 5 条剩 2 条，判断标准 "The test" 也没了 | `08bd59b3` |
-| `restore-principle-encode-lessons-in-structure` | 3 步 Pattern、机制选择、反模式全没，只剩悬空的第 3 步 | `08bd59b3` |
-| `restore-principle-type-system-discipline` | 8 条删 5 条，含招牌的 "Make illegal states unrepresentable" | `99743e9c`（PR #634，2026-10-15）；补丁同时撤回 `2f87c854` 对它的压缩 |
-
-描述仍然完整，所以 AI 按描述知道方向；但正文只给出了**一部分**规则。想恢复：把选中的 `.patch` 移到上一级的 `patches/` 目录，再运行一次 `update.cmd`。上游还有第三轮精简（`2f87c854`，PR #1249，2026-11-16，动了 58 个 SKILL.md），其中约 20 个删除占比过半、尚未逐个核对，清单见 TODO.md「待你决定」第 1 条。
+上游还有第三轮精简（`2f87c854`，PR #1249，2026-11-16，动了 58 个 SKILL.md），其中约 20 个删除占比过半、尚未逐个核对，清单见 TODO.md「待你决定」第 1 条。要恢复某一个：在上游 clone 里 `git diff --relative=pstack/skills <删前修订> <删后修订> -- pstack/skills/<名字>/SKILL.md > patches/000N-restore-<名字>.patch`，运行一次 `update.cmd`，再把「删前修订」登记进 `tools/verify_kit.py` 的 `good` 表。
 
 **怎么更新。** 已设 DSH 定时任务，**每天 09:30** 自动运行 `D:\projects\xianggxd-skills\update.cmd`：拉取两个上游仓库 → 安装新增的 skill → 重放补丁 → 扫描正文完整性 → 生成 `build\REVIEW.md`。它不会覆盖你本地改动过的 skill，也不会删除任何 skill；有补丁冲突、本地与上游不一致、上游删除、正文疑似残缺时，会在报告里提醒你。
 

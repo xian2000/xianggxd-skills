@@ -31,8 +31,8 @@
 | [SKILLS-CN.md](SKILLS-CN.md) | **快速查询手册**：36 个场景速查表、96 个 skill 全量索引、两位作者的设计思路、DSH 兼容性 |
 | [WORKFLOWS-CN.md](WORKFLOWS-CN.md) | **工作流指引**：七条常用流程、容易混淆的 skill 怎么选 |
 | `skills\` | **本仓库自己的 skill**：`which-skill`（选型工具），以及你以后沉淀的 skill。放进来的每个文件夹都会被自动安装 |
-| `patches/` | **3 个本地补丁**：修复上游缺陷、适配 DSH，每日更新后自动重放 |
-| `patches/candidate/` | 备好但**未启用**的补丁，由你决定是否启用 |
+| `patches/` | **7 个本地补丁**：6 个恢复被上游「精简」删坏的正文、1 个适配 DSH，每日更新后自动重放 |
+| `patches/candidate/` | 候选补丁的暂存处（当前为空）：放这里不会自动应用，移到上一级才启用 |
 | `tools/` | 安装、更新、校验、导出、精简等脚本 |
 | `tools/kit_config.json` | 所有机器共用：同名 skill 的改名规则、永不安装的清单 |
 | `tools/kit_config.local.example.json` | **每台机器唯一的配置**：上游仓库在哪。复制为 `kit_config.local.json` 后填写，该文件不进仓库 |
@@ -147,15 +147,19 @@ GitHub 仓库是唯一真相：
 
 ## 已修复的上游问题
 
-pstack 有两次「精简」提交把一些 skill 的正文删坏了——留下的内容读起来像被截断，人工调用时 AI 不知道该做什么。
+pstack 有三轮「精简」提交（2026-10-11、10-15、11-16）把一些 skill 的正文删坏了——留下的内容读起来像被截断，人工调用时 AI 不知道该做什么。
 
 | 补丁 | skill | 问题 |
 | --- | --- | --- |
 | `0001` | `principle-exhaust-the-design-space` | 规则和适用场景全删，只剩一句「It also applies to…」 |
 | `0002` | `principle-migrate-callers-then-delete-legacy-apis` | 规则前三条被删，只剩第四条 |
 | `0003` | `setup-pstack` | 不是缺陷：它只写 Cursor 配置，在 DSH 里是空操作，补丁让它不再自动占上下文 |
+| `0004` | `principle-guard-the-context-window` | 4 条规则被删 3 条，开头句也没了 |
+| `0005` | `principle-laziness-protocol` | 5 条规则被删 3 条，判据 "The test" 也没了 |
+| `0006` | `principle-encode-lessons-in-structure` | 3 步 Pattern、机制选择、反模式全没，只剩悬空的第 3 步（`no-prose` 第 2 步要用它） |
+| `0007` | `principle-type-system-discipline` | 8 条被删 5 条，含招牌的 "Make illegal states unrepresentable" |
 
-补丁恢复的内容和上游历史上被删之前的版本**逐字节一致**。`patches/candidate/` 里还有四个同类的（`principle-guard-the-context-window`、`principle-laziness-protocol`、`principle-encode-lessons-in-structure`、`principle-type-system-discipline`），是否恢复见 TODO.md「待你决定」第 1 条。
+补丁恢复的内容和上游历史上**紧邻删除之前**的版本**逐字节一致**（`verify_kit.py` 每次核对）。原先放在 `patches/candidate/` 的四个同类补丁已于 2026-12-20 全部启用（`0004`–`0007`）；其中 `0004`、`0005` 是重新生成的——之前备好的版本多撤回了作者更早两次有意的删改（#419 删掉 "Don't read what you won't use"、#329 把 "Prime directive" 改写为 "The test"）。还没逐个核对的：第三轮 `2f87c854`（PR #1249）动过的约 20 个 skill，见 TODO.md「待你决定」第 1 条。
 
 Matt 的 36 个没有发现这类问题。
 

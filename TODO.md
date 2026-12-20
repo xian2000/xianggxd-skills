@@ -2,20 +2,20 @@
 
 ## 待你决定
 
-### 1. 要不要启用候选补丁（4 个，都是上游「精简」删坏的）
+### 1. 候选补丁：已全部启用（2026-12-20）；剩第三轮精简未审
 
-不是意外截断，是作者有意的「精简」，共三轮：`08bd59b3`（2026-10-11，PR #571）、`99743e9c`（2026-10-15，PR #634）、`2f87c854`（2026-11-16，PR #1249，动了 58 个 SKILL.md）。删掉的是规则本身，留下的是标题、描述和一两句泛泛的话——文件看起来完整，AI 点名读到时却拿不到规则。已修复 3 个（`patches/0001`–`0003`），**候选 4 个，没有启用**：
+不是意外截断，是作者有意的「精简」，共三轮：`08bd59b3`（2026-10-11，PR #571）、`99743e9c`（2026-10-15，PR #634）、`2f87c854`（2026-11-16，PR #1249，动了 58 个 SKILL.md）。删掉的是规则本身，留下的是标题、描述和一两句泛泛的话——文件看起来完整，AI 点名读到时却拿不到规则。已修复 7 个（`patches/0001`–`0007`，其中 4 个原为候选，2026-12-20 全部启用）：
 
-| 候选补丁 | skill | 删后现状 | 恢复到 |
+| 补丁 | 删后现状 | 没了什么 | 恢复到 |
 | --- | --- | --- | --- |
-| `restore-principle-guard-the-context-window` | 4 条规则剩 1 条 | 开头句和 3 条 Pattern 没了 | `08bd59b3^` |
-| `restore-principle-laziness-protocol` | 5 条剩 2 条 | 开头句、3 条规则、判据 "The test" 没了 | `08bd59b3^` |
-| `restore-principle-encode-lessons-in-structure` | 3 步 Pattern、机制选择、反模式全没 | 只剩悬空的第 3 步（2026-12-20 新增） | `08bd59b3^` |
-| `restore-principle-type-system-discipline` | 8 条删 5 条 | 含招牌的 "Make illegal states unrepresentable"（2026-12-20 新增；同时撤回 `2f87c854` 对它的压缩） | `99743e9c^` |
+| `0004-restore-principle-guard-the-context-window` | 4 条规则剩 1 条 | 开头句和 3 条 Pattern | `08bd59b3^` |
+| `0005-restore-principle-laziness-protocol` | 5 条剩 2 条 | 开头句、3 条规则、判据 "The test" | `08bd59b3^` |
+| `0006-restore-principle-encode-lessons-in-structure` | 3 步 Pattern、机制选择、反模式全没 | 只剩悬空的第 3 步 | `08bd59b3^` |
+| `0007-restore-principle-type-system-discipline` | 8 条删 5 条 | 含招牌的 "Make illegal states unrepresentable"；同时撤回 `2f87c854` 对它的压缩 | `99743e9c^` |
 
-- 启用：把选中的 `.patch` 从 `patches/candidate/` 移到上一级 `patches/`，运行一次 `update.cmd`
-- 不启用也能用：描述是完整的，只是 AI 读到的规则不全
-- `encode-lessons` 不是无人依赖：`no-prose` 第 2 步内部用它（见 SKILLS-CN.md），下文「沉淀的五个信号」引用的那句原话现在只存在于补丁里
+- 已启用：四个 `.patch` 已移到 `patches/`（编为 `0004`–`0007`），`update.cmd` 已重放，`verify_kit.py` ALL PASS
+- 撤回某一个：把它的 `.patch` 移回 `patches/candidate/`，运行 `update.cmd --accept-updates`（旧版先备份到 `build\backup\`，再换回上游版）
+- `encode-lessons` 不是无人依赖：`no-prose` 第 2 步内部用它（见 SKILLS-CN.md），`0006` 启用后，下文「沉淀的五个信号」引用的那句原话回到了已安装的正文里
 - **还没审的**：第三轮 `2f87c854` 按「删除行占比 > 50%」粗筛还有 20 个 SKILL.md 受影响明显（`architect` −70 行、`reflect` −57、`principle-boundary-discipline` −25、`poteto-mode`、`technical-writing`、`unslop`、`setup-pstack`、`poteto-help` 及 11 个 `principle-*`）。粗筛分不清「压缩改写」和「掏空」，要逐个对照删前版本；要恢复的话机制同上
 
 ### 2. 在每台机器上决定删掉哪些 skill
@@ -142,7 +142,7 @@ B 级建议保留。
 前三个来自两位作者的一手说法，后两个是这套体系里已经存在的检查点。
 
 **信号 1：你发现自己在给 AI 下第二遍同样的指令。**
-土豆姐 `principle-encode-lessons-in-structure` 的原话是「当你发现自己在写同一条指令的第二遍时」（这句原文已被上游精简删掉，现只存在于候选补丁里，见「待你决定」第 1 条）。
+土豆姐 `principle-encode-lessons-in-structure` 的原话是「当你发现自己在写同一条指令的第二遍时」（这句原文被上游精简删掉，本地补丁 `0006` 已恢复，见「待你决定」第 1 条）。
 这时候先问：这条规则能不能变成 lint、类型检查或脚本？能就变成代码（那比 skill 更可靠）；不能，才写成 skill。
 
 **信号 2：这件事会延续到本次会话之外。**
