@@ -5,13 +5,13 @@
 
 ## 先记住这一条
 
-**你装的 97 个 skill 里，模型只能看到 13 个，其余 84 个它根本不知道存在。**
+**你装的 98 个 skill 里，模型只能看到 14 个，其余 84 个它根本不知道存在。**
 
 这是 `disable-model-invocation: true` 的效果：防止 84 条描述撑爆上下文。代价是——你不点名，AI 永远不会自己用它们。所以「不知道用哪个」是这套体系的固有问题，不是你的问题。
 
 两个出口：
 
-- 不确定时直接问：**「帮我选个 skill，我想……」**。`which-skill` 会检索全部 97 个再回答。
+- 不确定时直接问：**「帮我选个 skill，我想……」**。`which-skill` 会检索全部 98 个再回答。
 - 或者看下面的表。
 
 ---
@@ -181,7 +181,7 @@ writing-for-agents  →  technical-writing  →  unslop
 
 详见 [SKILLS-CN.md](SKILLS-CN.md) 的兼容性章节。
 
-**会自动触发的 13 个**（不用点名，模型自己判断）：`code-review`、`codebase-design`、`diagnosing-bugs`、`domain-modeling`、`grilling`、`perfect-docs`、`pr`、`prototype`、`research`、`tdd`、`wizard`、`writing-for-agents`，以及选型工具 `which-skill`。
+**会自动触发的 14 个**（不用点名，模型自己判断）：`code-review`、`codebase-design`、`diagnosing-bugs`、`domain-modeling`、`grilling`、`perfect-docs`、`pr`、`prototype`、`research`、`tdd`、`wizard`、`writing-for-agents`，以及本仓库自带的选型工具 `which-skill` 和教学工具 `socratic-tutor`。
 
 ---
 
@@ -189,7 +189,7 @@ writing-for-agents  →  technical-writing  →  unslop
 
 三种办法，按省事程度排：
 
-1. **直接问**：「帮我选个 skill，我想让 AI 改完代码后自己验证」。`which-skill` 会检索全部 97 个，必要时问你两三个问题，然后给你一句可以直接照抄的话。
+1. **直接问**：「帮我选个 skill，我想让 AI 改完代码后自己验证」。`which-skill` 会检索全部 98 个，必要时问你两三个问题，然后给你一句可以直接照抄的话。
 2. **看速查表**：[SKILLS-CN.md](SKILLS-CN.md) 第 1 部分，按「我想做什么」查，覆盖 30 多个场景。
 3. **看这份的第二节**：七条流程，看你的活属于哪一条。
 

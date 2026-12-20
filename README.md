@@ -4,7 +4,7 @@
 
 - **土豆姐**（Lauren Tan / poteto）的 [pstack](https://github.com/cursor/plugins/tree/main/pstack/skills)：60 个（MIT）
 - **Matt Pocock** 的 [skills](https://github.com/mattpocock/skills)：36 个（MIT）
-- **你自己沉淀的 skill**：放在本仓库的 `skills\` 下，目前有 `which-skill`（选型工具）。
+- **你自己沉淀的 skill**：放在本仓库的 `skills\` 下，目前有 `which-skill`（选型工具）和 `socratic-tutor`（第三方原样收录的苏格拉底式教学，来源见其目录内 `SOURCE.md`）。
 
 两套里有 2 个同名但内容不同的 skill（`tdd`、`teach`）。土豆姐的版本装成 `poteto-tdd`、`poteto-teach`，Matt 的保留原名。规则只写在 `tools/kit_config.json` 一处，所有脚本都读它。 你自己的 skill 和它们并列，同样会被安装、检索和体检。
 
@@ -75,7 +75,7 @@ description: 一句话说清做什么、什么时候用。模型靠这句话决�
 
 **要不要加 `disable-model-invocation: true`**：加了，就只能你点名时才用（「用 my-skill …」），不占模型上下文；
 不加，模型看到匹配的情形会自己用，但它的描述每一轮都在占上下文。经验法则：**每次都该由你决定何时触发的，加上；
-希望 AI 自动就懂的，不加。** 两套上游里 84 个加了、13 个没加。
+希望 AI 自动就懂的，不加。** 全部 98 个里 84 个加了、14 个没加。
 
 写 skill 本身有现成的帮手：对 DSH 说「用 writing-for-agents 帮我把这件事写成一个 skill」。
 

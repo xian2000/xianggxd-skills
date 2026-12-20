@@ -1,14 +1,14 @@
 # SKILLS-CN.md：96 个 agent skill 快速查询手册（DSH 版）
 
-> 数字口径：本手册收录来自两套上游的 96 个 skill（土豆姐 60 + Matt 36）。你的机器上另有 1 个本地工具 `which-skill`（选型导航），合计 97 个。
+> 数字口径：本手册收录来自两套上游的 96 个 skill（土豆姐 60 + Matt 36）。你的机器上另有 2 个本仓库自带的：`which-skill`（选型导航）和 `socratic-tutor`（第三方原样收录的苏格拉底式教学），合计 98 个。
 
-> **这是什么。** 你的 DSH（DeepSeek Harness）里装了 97 个 agent skill，其中 96 个来自两位作者（另 1 个是本地工具 `which-skill`，见下）：
+> **这是什么。** 你的 DSH（DeepSeek Harness）里装了 98 个 agent skill，其中 96 个来自两位作者（另 2 个是本仓库自带的 `which-skill` 和 `socratic-tutor`，见下）：
 > - **土豆姐**（Lauren Tan，网名 poteto）：60 个，全部来自 Cursor 官方开源插件 pstack v0.15.51（MIT）。其中 `tdd`、`teach` 与 Matt 的 skill 同名，分别装成了 `poteto-tdd`、`poteto-teach`（两个 `teach` 内容完全不同，见索引）。
 > - **Matt Pocock**：36 个，来自 github.com/mattpocock/skills v1.3.2（MIT）。engineering 20 + productivity 7 + in-progress 9。
 >
-> **最重要的一个事实。** 97 个里**只有 13 个会自动进入模型上下文**：`code-review`、`codebase-design`、`diagnosing-bugs`、`domain-modeling`、`grilling`、`perfect-docs`、`pr`、`prototype`、`research`、`tdd`、`wizard`、`writing-for-agents`（Matt 的 12 个）和 `which-skill`（本地的）。**其余 84 个模型完全看不到、也不会自己用，必须你在对话里点名。**
+> **最重要的一个事实。** 98 个里**只有 14 个会自动进入模型上下文**：`code-review`、`codebase-design`、`diagnosing-bugs`、`domain-modeling`、`grilling`、`perfect-docs`、`pr`、`prototype`、`research`、`tdd`、`wizard`、`writing-for-agents`（Matt 的 12 个）、`which-skill` 和 `socratic-tutor`（本仓库自带的 2 个）。**其余 84 个模型完全看不到、也不会自己用，必须你在对话里点名。**
 >
-> **不知道该用哪个时**，直接问：「**帮我选个 skill，我想……**」。`which-skill` 会检索全部 97 个的描述，必要时问你两三个问题，然后给你一句可以直接照抄的话。 点名就是在聊天里用自然语言说出 skill 名，没有斜杠命令：例如「用 to-spec 把刚才的讨论整理成规格文档」「用 no-prose 审查这个项目的 AGENTS.md」。
+> **不知道该用哪个时**，直接问：「**帮我选个 skill，我想……**」。`which-skill` 会检索全部 98 个的描述，必要时问你两三个问题，然后给你一句可以直接照抄的话。 点名就是在聊天里用自然语言说出 skill 名，没有斜杠命令：例如「用 to-spec 把刚才的讨论整理成规格文档」「用 no-prose 审查这个项目的 AGENTS.md」。
 >
 > **怎么用这本手册。** 先看第 1 部分，按「我现在想做什么」找到该点名的 skill 和一句可以照抄的话。想了解某个 skill 的细节看第 2 部分。想知道两家怎么互补看第 3、4 部分。点名之前，先看第 5 部分里它是不是在 DSH 里功能受限。
 >
@@ -60,6 +60,7 @@
 | 要换会话/换模型/换目录 | `handoff` |「用 handoff 把这次会话整理成交接文档，下一个会话要做……」 | 存到系统临时目录；`claude-handoff` 在 DSH 里不可用 |
 | 离开一阵回来，想知道 AI 干了什么 | `ketchup` |「用 ketchup 同步一下我离开后发生了什么，有哪些等我拍板」 | 跨多个聊天恢复上下文：`recall`（DSH 里受限） |
 | AI 说的看不懂 | `bro` / `wait-what` |「bro，用大白话再说一遍」/「wait-what」 | `bro` 不用术语；`wait-what` 用 GLOSSARY 词汇 |
+| 我想真正掌握一个主题，而不是问一次就完 | `socratic-tutor`（自动可见） |「用 socratic-tutor 教我 React hooks，先摸底我现在到哪了」 | 想搞懂仓库里的一段代码或一次改动用 `poteto-teach`（需点名）；随口问「X 是什么」不走这条 |
 | **元技能（改进 AI 本身）** | | | |
 | 同一个错 AI 犯了第三次 | `correct` |「用 correct：你已经三次在路由里直接查数据库了，从结构上堵住它」 | 会改代码，先确认工作区干净 |
 | 这次会话结束，想让 AI 下次做得更好 | `retro` |「用 retro 复盘这次会话，按严重程度列改进建议」 | 改的是环境（检查、指针、标准），不是代码 |
@@ -298,7 +299,7 @@
 
 Matt 小计：2 + 6 + 8 + 3 + 2 + 5 + 1 + 5 + 3 + 1 = **36**。
 
-**总计：60 + 36 = 96。** 自动可见 12 个（全是 Matt 的），需点名 84 个（土豆姐 60 + Matt 24）。土豆姐的 60 个**全部**需点名——`setup-pstack` 原本自动可见，本地补丁已把它改为需点名。另有本地工具 `which-skill` 自动可见，未收录在本表。
+**总计：60 + 36 = 96。** 自动可见 12 个（全是 Matt 的），需点名 84 个（土豆姐 60 + Matt 24）。土豆姐的 60 个**全部**需点名——`setup-pstack` 原本自动可见，本地补丁已把它改为需点名。另有本仓库自带的 `which-skill`、`socratic-tutor` 自动可见，未收录在本表。
 
 ---
 
@@ -431,7 +432,7 @@ Matt 小计：2 + 6 + 8 + 3 + 2 + 5 + 1 + 5 + 3 + 1 = **36**。
 **上游地址。**
 - 土豆姐 pstack：<https://github.com/cursor/plugins/tree/main/pstack/skills>（v0.15.51，MIT），说明页 <https://poteto.fyi/en/pstack/>；本地 checkout 在 `D:\projects\plugins\pstack\skills\`。
 - Matt Pocock：<https://github.com/mattpocock/skills>（v1.3.2，MIT）；本地 clone 在 `D:\projects\skills\`（skill 本体在 `skills\` 下的 engineering / in-progress / productivity / misc，说明文档 README、SCOPE、GLOSSARY 等在根目录）。
-- 已安装目录：`C:\Users\zhanghaoxian\.agents\skills\`，97 个文件夹（96 个 + `which-skill`）。
+- 已安装目录：`C:\Users\zhanghaoxian\.agents\skills\`，98 个文件夹（96 个 + `which-skill` + `socratic-tutor`）。
 
 ---
 
