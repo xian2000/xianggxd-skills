@@ -162,7 +162,7 @@
 
 | skill | 一句话作用 | 何时用 | 自动可见 | 备注 |
 |---|---|---|---|---|
-| `principle-laziness-protocol` | 偏向删除和最小改动 | 重构、diff 太大、想加抽象时 | 否 | 正文疑似上游截断，未修复（见第 6 部分） |
+| `principle-laziness-protocol` | 偏向删除和最小改动 | 重构、diff 太大、想加抽象时 | 否 | 正文被上游精简删坏（5 条剩 2 条），候选补丁已备好（见第 6 部分） |
 | `principle-foundational-thinking` | 先定核心类型和数据结构 | 写逻辑之前 | 否 | |
 | `principle-redesign-from-first-principles` | 新需求当作第一天就有来重设计 | 往旧设计里塞新需求 | 否 | |
 | `principle-attack-the-premise` | 两个修法共用前提都败了，先测前提 | 修了几次都修不好 | 否 | |
@@ -179,7 +179,7 @@
 |---|---|---|---|---|
 | `principle-model-the-domain` | 把领域编进数据结构，删分支 | 有状态逻辑、if/else 泛滥 | 否 | |
 | `principle-boundary-discipline` | 只在系统边界校验，内部信任类型 | 接校验、错误处理、框架适配 | 否 | |
-| `principle-type-system-discipline` | 让非法状态不可表示 | 设计类型和签名 | 否 | TS 语法见 `typescript-best-practices` |
+| `principle-type-system-discipline` | 让非法状态不可表示 | 设计类型和签名 | 否 | TS 语法见 `typescript-best-practices`；正文被上游两轮精简删坏（8 条剩 3 条），候选补丁已备好（见第 6 部分） |
 | `principle-make-operations-idempotent` | 重跑收敛到同一终态 | 命令、生命周期、会崩溃重试的循环 | 否 | |
 | `principle-migrate-callers-then-delete-legacy-apis` | 一波迁完调用方并删旧 API | 新内部 API 上线、旧调用方还在 | 否 | **本地已修复正文** |
 | `principle-separate-before-serializing-shared-state` | 先消除共享，再谈加锁 | 并发写同一文件/分支/键 | 否 | |
@@ -198,14 +198,14 @@
 
 | skill | 一句话作用 | 何时用 | 自动可见 | 备注 |
 |---|---|---|---|---|
-| `principle-guard-the-context-window` | 大块内容给子代理，主线程只留摘要 | 上下文快满 | 否 | 正文疑似上游截断，未修复（见第 6 部分） |
+| `principle-guard-the-context-window` | 大块内容给子代理，主线程只留摘要 | 上下文快满 | 否 | 正文被上游精简删坏（4 条剩 1 条），候选补丁已备好（见第 6 部分） |
 | `principle-never-block-on-the-human` | 可逆的事直接做，再汇报 | 想问"要不要做 X"时 | 否 | 不可逆操作（强推、部署、删数据）仍要停 |
 
 **原则 · Meta（1）**
 
 | skill | 一句话作用 | 何时用 | 自动可见 | 备注 |
 |---|---|---|---|---|
-| `principle-encode-lessons-in-structure` | 同一指令写第二遍就改成 lint/脚本 | 第二次纠正同一件事 | 否 | `correct` 和 `no-prose` 的核心思想 |
+| `principle-encode-lessons-in-structure` | 同一指令写第二遍就改成 lint/脚本 | 第二次纠正同一件事 | 否 | `correct` 和 `no-prose` 的核心思想；正文被上游精简删坏（只剩悬空的第 3 步），候选补丁已备好（见第 6 部分） |
 
 土豆姐小计：3 + 6 + 5 + 3 + 6 + 4 + 2 + 5 + 1 = 35，加 24 条原则 = **59**。
 
@@ -419,15 +419,22 @@ Matt 小计：2 + 6 + 8 + 3 + 2 + 5 + 1 + 5 + 3 + 1 = **36**。
 
 补丁和上游历史上被删之前的完整版逐字节一致（已验证）。上游若再改动这些文件导致补丁打不上，更新任务**不会覆盖**已安装版本，会在 `build\REVIEW.md` 里报「补丁冲突」让你人工处理。
 
-**待你决定的一处。** `principle-guard-the-context-window` 和 `principle-laziness-protocol` 被同一次上游提交（`08bd59b3`）删减过：前者 3 条规则只剩 1 条，后者 5 条规则只剩 2 条、连判断标准 "The test" 也删了。描述仍然完整，所以 AI 按描述知道方向；但正文只给出了**一部分**规则。
+**待你决定的一处。** `patches/candidate/` 里有四个同类补丁，**没有启用**（不会自动应用）。它们都是上游「精简」提交删掉了规则本身、留下标题和一两句泛泛的话：
 
-恢复完整版的补丁已备好，放在 `skills-kit/patches/candidate/`（**不会自动应用**）。想恢复：把那两个 `.patch` 文件移到上一级的 `patches/` 目录，再运行一次 `update.cmd`。
+| 候选补丁 | 删后现状 | 删它的上游提交 |
+| --- | --- | --- |
+| `restore-principle-guard-the-context-window` | 4 条规则剩 1 条，开头句也没了 | `08bd59b3`（PR #571，2026-10-11） |
+| `restore-principle-laziness-protocol` | 5 条剩 2 条，判断标准 "The test" 也没了 | `08bd59b3` |
+| `restore-principle-encode-lessons-in-structure` | 3 步 Pattern、机制选择、反模式全没，只剩悬空的第 3 步 | `08bd59b3` |
+| `restore-principle-type-system-discipline` | 8 条删 5 条，含招牌的 "Make illegal states unrepresentable" | `99743e9c`（PR #634，2026-10-15）；补丁同时撤回 `2f87c854` 对它的压缩 |
 
-**怎么更新。** 已设 DSH 定时任务，**每天 09:30** 自动运行 `skills-kit\update.cmd`：拉取两个上游仓库 → 安装新增的 skill → 重放补丁 → 扫描正文完整性 → 生成 `build\REVIEW.md`。它不会覆盖你本地改动过的 skill，也不会删除任何 skill；有补丁冲突、本地与上游不一致、上游删除、正文疑似残缺时，会在报告里提醒你。
+描述仍然完整，所以 AI 按描述知道方向；但正文只给出了**一部分**规则。想恢复：把选中的 `.patch` 移到上一级的 `patches/` 目录，再运行一次 `update.cmd`。上游还有第三轮精简（`2f87c854`，PR #1249，2026-11-16，动了 58 个 SKILL.md），其中约 20 个删除占比过半、尚未逐个核对，清单见 TODO.md「待你决定」第 1 条。
 
-手动更新：在普通终端里运行 `D:\projects\yupifree-video-downloader\skills-kit\update.cmd`。确认要把本地改动过的 skill 换成上游版本时加 `--accept-updates`（会先备份到 `build\backup\`）。
+**怎么更新。** 已设 DSH 定时任务，**每天 09:30** 自动运行 `D:\projects\xianggxd-skills\update.cmd`：拉取两个上游仓库 → 安装新增的 skill → 重放补丁 → 扫描正文完整性 → 生成 `build\REVIEW.md`。它不会覆盖你本地改动过的 skill，也不会删除任何 skill；有补丁冲突、本地与上游不一致、上游删除、正文疑似残缺时，会在报告里提醒你。
 
-**常用工具（都在 `skills-kit/tools/`）**：`verify_kit.py` 一键体检（19 项断言）；`list_context_skills.py` 列出哪些自动可见、哪些需点名；`build_catalog.py` 重建 `which-skill` 用的目录；`scan_skill_bodies.py` 扫描正文是否被截断。
+手动更新：在普通终端里运行 `D:\projects\xianggxd-skills\update.cmd`。确认要把本地改动过的 skill 换成上游版本时加 `--accept-updates`（会先备份到 `build\backup\`）。
+
+**常用工具（都在 `tools/`）**：`verify_kit.py` 一键体检（19 项断言）；`list_context_skills.py` 列出哪些自动可见、哪些需点名；`build_catalog.py` 重建 `which-skill` 用的目录；`scan_skill_bodies.py` 扫描正文是否被截断。
 
 **上游地址。**
 - 土豆姐 pstack：<https://github.com/cursor/plugins/tree/main/pstack/skills>（v0.15.51，MIT），说明页 <https://poteto.fyi/en/pstack/>；本地 checkout 在 `D:\projects\plugins\pstack\skills\`。

@@ -19,6 +19,7 @@
 | 你想要 | 做法 |
 | --- | --- |
 | 不知道用哪个 skill | 在 DSH 里直接说：**「帮我选个 skill，我想……」** |
+| 把刚做成的一件事沉淀成 skill | 对 DSH 说：**「把刚才的做法沉淀成 skill」**（`which-skill` 转交 `writing-for-agents`，再走完安装和体检） |
 | 查某个场景该用什么 | 打开 [SKILLS-CN.md](SKILLS-CN.md)，第 1 部分是 36 个场景的速查表 |
 | 知道某类活的完整流程 | 打开 [WORKFLOWS-CN.md](WORKFLOWS-CN.md)，七条端到端流程 |
 | 看今天更新了什么 | 打开 `build\REVIEW.md` |
@@ -154,7 +155,7 @@ pstack 有两次「精简」提交把一些 skill 的正文删坏了——留下
 | `0002` | `principle-migrate-callers-then-delete-legacy-apis` | 规则前三条被删，只剩第四条 |
 | `0003` | `setup-pstack` | 不是缺陷：它只写 Cursor 配置，在 DSH 里是空操作，补丁让它不再自动占上下文 |
 
-补丁恢复的内容和上游历史上被删之前的版本**逐字节一致**。`patches/candidate/` 里还有两个同类的（`principle-guard-the-context-window`、`principle-laziness-protocol`），是否恢复见 SKILLS-CN.md 第 6 部分。
+补丁恢复的内容和上游历史上被删之前的版本**逐字节一致**。`patches/candidate/` 里还有四个同类的（`principle-guard-the-context-window`、`principle-laziness-protocol`、`principle-encode-lessons-in-structure`、`principle-type-system-discipline`），是否恢复见 TODO.md「待你决定」第 1 条。
 
 Matt 的 36 个没有发现这类问题。
 

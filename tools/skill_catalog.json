@@ -640,8 +640,8 @@
   "n": "which-skill",
   "o": "mine",
   "v": "auto",
-  "d": "Help the user pick the right skill when they do not know which one to use, or want to know what skills exist. Use when the user asks \"which skill\", \"what skills do I have\", \"有没有 skill 能…\", \"不知道用哪个\", \"该用什么 skill\", or describes a goal and seems unaware a skill fits it. Searches the local skill catalog first, then asks at most 2-3 clarifying questions and recommends a skill with an exact phrase to say.",
-  "body_chars": 2663
+  "d": "Help the user pick the right skill when they do not know which one to use, or want to know what skills exist. Use when the user asks \"which skill\", \"what skills do I have\", \"有没有 skill 能…\", \"不知道用哪个\", \"该用什么 skill\", or describes a goal and seems unaware a skill fits it. Also when the user says \"沉淀\", \"写个 skill\", \"记下来\", or \"save this as a skill\" about work just finished — capture it as a new skill (section 5). Searches the local skill catalog first, then asks at most 2-3 clarifying questions and recommends a skill with an exact phrase to say.",
+  "body_chars": 4226
  },
  {
   "n": "why",
