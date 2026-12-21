@@ -4,7 +4,7 @@
 
 - **土豆姐**（Lauren Tan / poteto）的 [pstack](https://github.com/cursor/plugins/tree/main/pstack/skills)：60 个（MIT）
 - **Matt Pocock** 的 [skills](https://github.com/mattpocock/skills)：36 个（MIT）
-- **你自己沉淀的 skill**：放在本仓库的 `skills\` 下，目前有 `which-skill`（选型工具）和 `socratic-tutor`（第三方原样收录的苏格拉底式教学，来源见其目录内 `SOURCE.md`）。
+- **你自己沉淀的 skill**：放在本仓库的 `skills\` 下，目前有 `which-skill`（选型工具）、`socratic-tutor`（第三方收录的苏格拉底式教学）和 `heydamir-unslop`（第三方收录的界面去 AI 味；因为和土豆姐的 `unslop` 同名，加了作者前缀）。两个第三方的来源都记在各自目录内的 `SOURCE.md`。
 
 两套里有 2 个同名但内容不同的 skill（`tdd`、`teach`）。土豆姐的版本装成 `poteto-tdd`、`poteto-teach`，Matt 的保留原名。规则只写在 `tools/kit_config.json` 一处，所有脚本都读它。 你自己的 skill 和它们并列，同样会被安装、检索和体检。
 
@@ -20,7 +20,7 @@
 | --- | --- |
 | 不知道用哪个 skill | 在 DSH 里直接说：**「帮我选个 skill，我想……」** |
 | 把刚做成的一件事沉淀成 skill | 对 DSH 说：**「把刚才的做法沉淀成 skill」**（`which-skill` 转交 `writing-for-agents`，再走完安装和体检） |
-| 查某个场景该用什么 | 打开 [SKILLS-CN.md](SKILLS-CN.md)，第 1 部分是 36 个场景的速查表 |
+| 查某个场景该用什么 | 打开 [SKILLS-CN.md](SKILLS-CN.md)，第 1 部分是 38 个场景的速查表 |
 | 知道某类活的完整流程 | 打开 [WORKFLOWS-CN.md](WORKFLOWS-CN.md)，七条端到端流程 |
 | 看今天更新了什么 | 打开 `build\REVIEW.md` |
 
@@ -28,9 +28,9 @@
 
 | 路径 | 作用 |
 | --- | --- |
-| [SKILLS-CN.md](SKILLS-CN.md) | **快速查询手册**：36 个场景速查表、96 个 skill 全量索引、两位作者的设计思路、DSH 兼容性 |
+| [SKILLS-CN.md](SKILLS-CN.md) | **快速查询手册**：38 个场景速查表、96 个 skill 全量索引、两位作者的设计思路、DSH 兼容性 |
 | [WORKFLOWS-CN.md](WORKFLOWS-CN.md) | **工作流指引**：七条常用流程、容易混淆的 skill 怎么选 |
-| `skills\` | **本仓库自己的 skill**：`which-skill`（选型工具），以及你以后沉淀的 skill。放进来的每个文件夹都会被自动安装 |
+| `skills\` | **本仓库自己的 skill**：`which-skill`（选型工具）、第三方收录的 `socratic-tutor` 和 `heydamir-unslop`，以及你以后沉淀的 skill。放进来的每个文件夹都会被自动安装；**目录名就是安装后的 skill 名**，和上游同名会直接覆盖它 |
 | `patches/` | **7 个本地补丁**：6 个恢复被上游「精简」删坏的正文、1 个适配 DSH，每日更新后自动重放 |
 | `patches/candidate/` | 候选补丁的暂存处（当前为空）：放这里不会自动应用，移到上一级才启用 |
 | `tools/` | 安装、更新、校验、导出、精简等脚本 |
@@ -76,7 +76,7 @@ description: 一句话说清做什么、什么时候用。模型靠这句话决�
 
 **要不要加 `disable-model-invocation: true`**：加了，就只能你点名时才用（「用 my-skill …」），不占模型上下文；
 不加，模型看到匹配的情形会自己用，但它的描述每一轮都在占上下文。经验法则：**每次都该由你决定何时触发的，加上；
-希望 AI 自动就懂的，不加。** 全部 98 个里 84 个加了、14 个没加。
+希望 AI 自动就懂的，不加。** 全部 99 个里 84 个加了、15 个没加。
 
 写 skill 本身有现成的帮手：对 DSH 说「用 writing-for-agents 帮我把这件事写成一个 skill」。
 
