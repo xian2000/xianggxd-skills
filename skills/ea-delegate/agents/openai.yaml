@@ -1,0 +1,5 @@
+interface:
+  display_name: "EA 委派"
+  short_description: "把执行工作交给独立上下文的子代理，主会话负责沟通、协调和验收"
+policy:
+  allow_implicit_invocation: false

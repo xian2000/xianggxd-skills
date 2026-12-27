@@ -112,6 +112,13 @@
   "body_chars": 4373
  },
  {
+  "n": "ea-delegate",
+  "o": "mine",
+  "v": "manual",
+  "d": "把执行工作交给独立上下文的子代理，主会话负责沟通、协调和验收。",
+  "body_chars": 349
+ },
+ {
   "n": "figure-it-out",
   "o": "pstack",
   "v": "manual",
