@@ -68,6 +68,21 @@ class CatalogTests(unittest.TestCase):
         (self.ws / "skill_catalog.json").unlink()
         self.assertIn("extra", self.cli(search, "extra"))
 
+    def test_distinguish_client_defaults_and_report_conflicts(self):
+        policy = self.root / "tdd/agents/openai.yaml"
+        policy.parent.mkdir()
+        policy.write_text("interface:\n  display_name: TDD\npolicy:\n  allow_implicit_invocation: false\n")
+        self.cli("tools/build_catalog.py")
+        rows = {r["n"]:r for r in json.loads((self.ws / "skill_catalog.json").read_bytes())}
+        self.assertEqual((rows["tdd"]["v"], rows["tdd"]["codex"]), ("manual", "manual"))
+        self.assertEqual((rows["extra"]["v"], rows["extra"]["codex"]), ("manual", "auto"))
+        result = json.loads(self.cli("tools/build_catalog.py", "--client", "codex", "--json"))
+        self.assertIn("extra", [r["name"] for r in result["auto"]])
+        self.assertIn("tdd", [r["name"] for r in result["manual"]])
+        self.assertIn("Codex auto", self.cli(self.ws / "search.py", "extra"))
+        policy.write_text("policy:\n  allow_implicit_invocation: true\n")
+        self.cli("tools/build_catalog.py", "--check", rc=1)
+
     def test_search_utf8_when_redirected_under_gbk(self):
         self.cli("tools/build_catalog.py")
         env = dict(os.environ, PYTHONIOENCODING="gbk")

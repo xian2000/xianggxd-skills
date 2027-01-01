@@ -6,8 +6,10 @@ import shutil
 import subprocess
 
 from kit_paths import KIT, MT, PS, RENAME, SKIP
+from skill_metadata import adapt_policy
 
 SOURCES = {"pstack": PS, "matt": MT, "mine": KIT / "skills"}
+ROLES = {"poteto-mode": "poteto-agent", "no-comments": "comment-sicko"}
 
 
 def validate_name(name: str) -> None:
@@ -119,6 +121,33 @@ def apply_patch(patch: Path, dest: Path) -> str:
     raise PatchConflict(patch, result.stderr.strip()[:300])
 
 
+def bundle_role(name: str, dest: Path) -> None:
+    role = ROLES[name]
+    source = PS.parent / "agents" / f"{role}.md"
+    relative = f"references/{role}.md"
+    guide = dest / relative
+    if (is_link(source.parent) or is_link(source) or not source.is_file()
+            or not source.read_bytes().strip() or guide.exists()):
+        raise ValueError(f"Review missing, linked, empty or conflicting role guide: {source}")
+    guide.parent.mkdir(exist_ok=True)
+    shutil.copyfile(source, guide)
+    note = (
+        f"> Codex and DSH: where the workflow calls for `{role}`, use a fresh worker "
+        f"only if permitted. Give it the absolute path of [{role}]({relative}) and the agreed scope. "
+        "If no worker is available, report the missing independent pass. "
+        "Follow host permissions and model choices. Report unavailable Cursor tools and checks."
+    )
+    if name == "poteto-mode":
+        note += (" Include the absolute paths to this SKILL.md and worker.md. Read sibling "
+                 "principles as references. Leave manual skill execution to the user.")
+    path = dest / "SKILL.md"
+    text = path.read_bytes().decode("utf-8")
+    header = re.match(r"^\ufeff?---\r?\n.*?\r?\n---(\r?\n)", text, re.S)
+    if not header:
+        raise ValueError(f"Missing header for {name}")
+    path.write_bytes((header[0] + note + header[1] * 2 + text[header.end():]).encode("utf-8"))
+
+
 def materialize(name: str, origin: str, src: Path, dest: Path) -> list[dict]:
     """Stage expected bytes without reading or writing the installed copy."""
     validate_name(name)
@@ -141,4 +170,7 @@ def materialize(name: str, origin: str, src: Path, dest: Path) -> list[dict]:
                     raise ValueError(f"Cannot rename {src / 'SKILL.md'} to {name}")
             if text != new:
                 path.write_bytes(new.encode("utf-8"))
+        if name in ROLES:
+            bundle_role(name, dest)
+    adapt_policy(dest)
     return patches

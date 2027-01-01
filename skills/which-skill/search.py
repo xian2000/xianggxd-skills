@@ -47,14 +47,17 @@ def main():
     matches = []
     for r in rows:
         name = r["n"]
-        hint = hints.get(name, "").casefold()
+        hint = "|".join(hints.get(name, "").split("|")[:2]).casefold()
         desc = r["d"].casefold()
         score = sum(20 if w == name.casefold() else 8 if w in name.casefold()
                     else 5 if w in hint else 3 if w in desc else 1 if w == r["o"] else 0
                     for w in words)
         if score:
             label = hints.get(name, "").split("|")[0].strip() or r["d"][:160]
-            matches.append((-score, f"{name} [{r['o']}, {r['v']}] {label}"))
+            mode = r["v"]
+            if r.get("codex") != mode:
+                mode = f"DSH {mode}, Codex {r.get('codex', '?')}"
+            matches.append((-score, f"{name} [{r['o']}, {mode}] {label}"))
     for _, line in sorted(matches)[:args.limit]:
         print(line)
     if not matches:

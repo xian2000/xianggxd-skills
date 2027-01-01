@@ -3,33 +3,14 @@ import argparse
 from collections import Counter
 import json
 from pathlib import Path
-import re
 import tempfile
 
 from kit_paths import KIT, ROOT
 from managed import available_sources
+from skill_metadata import codex_mode, dsh_mode, field, frontmatter
 
 WS = ROOT / "which-skill"
 OUT = WS / "skill_catalog.json"
-
-
-def frontmatter(text: str) -> str:
-    match = re.match(r"^---\n(.*?)\n---(?:\n|$)", text.lstrip("\ufeff").replace("\r\n", "\n"), re.S)
-    return match[1] if match else ""
-
-
-def field(fm: str, key: str):
-    match = re.search(rf"^{re.escape(key)}:[ \t]*(.*?)(?=\n[^ \t\n]|\Z)", fm, re.M | re.S)
-    if not match:
-        return None
-    value = re.sub(r"^[>|][+-]?\n", "", match[1].strip()).strip()
-    if len(value) > 1 and value[0] == value[-1] and value[0] in "\"'":
-        value = value[1:-1]
-    return " ".join(value.split())
-
-
-def origin(name: str) -> str:
-    return available_sources().get(name, ("other", None))[0]
 
 
 def build() -> list:
@@ -41,11 +22,11 @@ def build() -> list:
         name = f.parent.name
         text = f.read_text(encoding="utf-8-sig", errors="replace")
         fm = frontmatter(text)
-        manual = (field(fm, "disable-model-invocation") or "").lower() in ("true", "yes", "1")
         rows.append({
             "n": name,
             "o": sources[name][0] if name in sources else "other",
-            "v": "manual" if manual else "auto",
+            "v": dsh_mode(fm),
+            "codex": codex_mode(f.parent),
             "d": field(fm, "description") or "",
             "body_chars": len(text) - len(fm),
         })
@@ -71,15 +52,16 @@ def refresh(rows=None):
             Path(tmp.name).unlink(missing_ok=True)
 
 
-def show(rows, as_json=False):
+def show(rows, as_json=False, client="dsh"):
     groups = {"auto": [], "manual": [], "odd": []}
     for r in rows:
-        groups[r["v"] if r["d"] else "odd"].append(
+        mode = r["codex" if client == "codex" else "v"]
+        groups[mode if r["d"] and mode in groups else "odd"].append(
             dict(name=r["n"], origin=r["o"], desc=r["d"], desc_chars=len(r["d"])))
     if as_json:
         print(json.dumps(groups, ensure_ascii=False, indent=1))
         return
-    print(f"{len(rows)} installed in {ROOT}")
+    print(f"{len(rows)} installed in {ROOT} ({client} metadata)")
     for kind, group in groups.items():
         print(f"{kind}: {len(group)} ({sum(r['desc_chars'] for r in group)} description characters)")
         counts = Counter(row["origin"] for row in group)
@@ -93,10 +75,12 @@ def main():
     mode.add_argument("--check", action="store_true", help="compare both files without writing")
     mode.add_argument("--list", action="store_true", help="list by invocation and origin")
     mode.add_argument("--json", action="store_true", help="print the same inventory as JSON")
+    parser.add_argument("--client", choices=["dsh", "codex"], default="dsh",
+                        help="invocation metadata for --list or --json (default: dsh)")
     args = parser.parse_args()
     rows = build()
     if args.list or args.json:
-        show(rows, args.json)
+        show(rows, args.json, args.client)
     elif args.check:
         stale = [p.name for p, data in bundle(rows).items() if not p.is_file() or p.read_bytes() != data]
         if stale or not (WS / "SKILL.md").is_file():

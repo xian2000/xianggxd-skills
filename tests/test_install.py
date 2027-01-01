@@ -55,6 +55,75 @@ class InstallTests(unittest.TestCase):
         plan = self.cli("plan_install", "--json")
         self.assertEqual(plan["pstack"]["to_install"], [{"upstream": "tdd", "install_as": "poteto-tdd"}])
 
+    def test_manual_policy_is_installed_only_for_managed_manual_skills(self):
+        md = self.ps / "tdd/SKILL.md"
+        md.write_text(md.read_text().replace("description:", "disable-model-invocation: true\ndescription:"))
+        original = md.read_bytes()
+        external = skill(self.root / "outside", "Private.")
+        self.cli("install_skills")
+        policy = self.root / "poteto-tdd/agents/openai.yaml"
+        self.assertEqual(policy.read_text(), "policy:\n  allow_implicit_invocation: false\n")
+        self.assertEqual(original, md.read_bytes())
+        self.assertFalse((md.parent / "agents").exists())
+        self.assertFalse((external.parent / "agents").exists())
+        self.assertFalse((self.root / "tdd/agents").exists())
+        self.assertFalse(self.update("--accept-updates")["updated"])
+        policy.write_text("# my policy\n")
+        result = self.update("--accept-updates", rc=1)
+        self.assertEqual(result["pending_review"][0]["reason"], "local")
+        self.assertEqual(policy.read_text(), "# my policy\n")
+
+    def test_existing_upstream_policy_is_preserved_and_conflicts_stop_updates(self):
+        source = self.mt / "engineering/tdd"
+        md = source / "SKILL.md"
+        md.write_text(md.read_text().replace("description:", "disable-model-invocation: on\ndescription:"))
+        policy = source / "agents/openai.yaml"
+        policy.parent.mkdir()
+        raw = b"interface:\n  display_name: TDD\npolicy:\n  allow_implicit_invocation: false\n"
+        policy.write_bytes(raw)
+        self.cli("install_skills")
+        installed = self.root / "tdd/agents/openai.yaml"
+        self.assertEqual(installed.read_bytes(), raw)
+        policy.write_bytes(raw.replace(b"false", b"true"))
+        report = self.update("--accept-updates", rc=1)
+        self.assertIn("openai.yaml", report["errors"][0])
+        self.assertEqual(installed.read_bytes(), raw)
+
+    def test_auto_dsh_skill_rejects_manual_or_ambiguous_codex_policy_before_replacement(self):
+        self.cli("install_skills")
+        policy = self.mt / "engineering/tdd/agents/openai.yaml"
+        policy.parent.mkdir()
+        for body in ("policy:\n  allow_implicit_invocation: false\n",
+                     "policy:\n  nested:\n    allow_implicit_invocation: true\n",
+                     "policy:\n  allow_implicit_invocation: true\npolicy:\n  allow_implicit_invocation: false\n"):
+            with self.subTest(body=body):
+                policy.write_text(body)
+                report = self.update("--accept-updates", rc=1)
+                self.assertIn("openai.yaml", report["errors"][0])
+                self.assertFalse((self.root / "tdd/agents").exists())
+
+    def test_role_guides_follow_their_consumers_without_registering_agents(self):
+        agents = self.ps.parent / "agents"
+        agents.mkdir()
+        roles = {"poteto-mode": "poteto-agent", "no-comments": "comment-sicko"}
+        for name, role in roles.items():
+            skill(self.ps / name)
+            (agents / f"{role}.md").write_text(f"Read {role}.\n", encoding="utf-8")
+        self.cli("install_skills")
+        for name, role in roles.items():
+            guide = f"references/{role}.md"
+            installed = self.root / name
+            self.assertEqual((installed / guide).read_bytes(), (agents / f"{role}.md").read_bytes())
+            self.assertIn(guide, (installed / "SKILL.md").read_text(encoding="utf-8"))
+            self.assertNotIn(guide, (self.ps / name / "SKILL.md").read_text(encoding="utf-8"))
+        self.assertFalse((self.root / "poteto-agent").exists())
+        (agents / "poteto-agent.md").write_text("Revised instructions.\n")
+        self.assertEqual(self.update("--accept-updates")["updated"], ["poteto-mode"])
+        (agents / "poteto-agent.md").unlink()
+        report = self.update("--accept-updates", rc=1)
+        self.assertIn("poteto-agent.md", report["errors"][0])
+        self.assertIn("Revised", (self.root / "poteto-mode/references/poteto-agent.md").read_text())
+
     def test_own_only_offline_refreshes_catalog_after_install_but_not_preview(self):
         self.ps.rename(self.base / "no-pstack")
         self.mt.rename(self.base / "no-matt")
@@ -199,6 +268,18 @@ class InstallTests(unittest.TestCase):
         self.assertTrue(report["errors"])
         installed = self.root / "poteto-tdd/SKILL.md"
         self.assertIn("Pstack.", installed.read_text(encoding="utf-8"))
+
+    def test_ignored_role_files_block_daily_update(self):
+        self.local_upstreams()
+        repo = self.base / "plugins"
+        (repo / ".git/info/exclude").write_text("poteto-agent.md\n")
+        agents = self.ps.parent / "agents"
+        agents.mkdir()
+        (agents / "poteto-agent.md").write_text("Private draft.")
+        report = self.cli("update_skills", rc=1)
+        self.assertFalse(report["fetched"])
+        self.assertIn("pstack", report["errors"][0])
+        self.assertFalse(self.root.exists())
 
     def test_removed_upstream_only_reports_managed_copies_still_installed(self):
         skill(self.ps / "teach")

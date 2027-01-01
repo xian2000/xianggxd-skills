@@ -44,7 +44,7 @@ def export(stage, rows):
     }
     (stage / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
                                          encoding="utf-8")
-    for name in ("SKILLS-CN.md", "WORKFLOWS-CN.md"):
+    for name in ("SKILLS-CN.md", "WORKFLOWS-CN.md", "GETTING-STARTED-CN.md", "PLAYBOOK-CN.md"):
         shutil.copy2(KIT / name, stage / name)
     shutil.copytree(KIT / "patches", stage / "patches")
 

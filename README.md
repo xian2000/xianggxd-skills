@@ -1,9 +1,10 @@
 # xianggxd-skills
 
-在 DSH（DeepSeek Harness）里安装、检索和维护 [Lauren Tan 的 pstack](https://github.com/cursor/plugins/tree/main/pstack/skills)、[Matt Pocock 的 Skills](https://github.com/mattpocock/skills) 和[本仓库的 Skill](skills/)。安装器从本机的上游仓库读取文件。
+在 Codex 和 DSH（DeepSeek Harness）中使用 [Lauren Tan 的 pstack](https://github.com/cursor/plugins/tree/main/pstack/skills)、[Matt Pocock 的 Skills](https://github.com/mattpocock/skills) 和[本仓库的 Skill](skills/)。
 
-装好后可以直接说「帮我选个 Skill。我想给一个偶发故障补测试，只给建议，先别改文件」。
+**第一次用，先跟着[零基础教程](GETTING-STARTED-CN.md)做一张待办清单。** 只要能打开 Codex 或 DSH 就可以开始，安装留到需要时再做。
 
+- [场景手册](PLAYBOOK-CN.md)从你看到的问题出发，按助手的不同回复选下一句话。
 - [工作流手册](WORKFLOWS-CN.md)按任务选择入口，说明何时结束、何时交接。
 - [中文索引](SKILLS-CN.md)列出安装名、用途和写入范围。[兼容性](SKILLS-CN.md#兼容性)说明同名项、客户端限制和外部依赖。
 - [待办](TODO.md)只记录尚未解决的问题。
@@ -26,18 +27,32 @@ git clone https://github.com/cursor/plugins.git upstream/plugins
 git clone https://github.com/mattpocock/skills.git upstream/skills
 ```
 
-安装器一次装齐两套上游和本仓库的 Skill，应用本地补丁，并刷新 `which-skill` 的中文索引和检索目录。默认安装到 `~/.agents/skills/`，可用 `DSH_SKILLS_DIR` 指定其他目录。
+安装器一次装齐两套上游和本仓库的 Skill，应用本地补丁，并刷新 `which-skill` 的中文索引和检索目录。默认安装到 `~/.agents/skills/`。`DSH_SKILLS_DIR` 可以指定测试目录，客户端的扫描位置需另行配置。
 
 ```powershell
 python -B tools/install_skills.py
 python -B tools/verify_kit.py
 ```
 
-验证通过后新开会话或重启 DSH。可以运行 `python -B "$HOME/.agents/skills/which-skill/search.py" 回归`，首条应为 `poteto-tdd`。自定义安装目录时，替换命令中的路径。
+验证通过后新开会话。点名时，Codex 输入 `$which-skill`，DSH 输入 `/which-skill`，留一个空格再写「我遇到一个偶发故障，如何开始？只给建议，先别改文件」。确认客户端识别了名称。如果菜单里没找到，先核对安装路径，再重启客户端。
+
+### 核对客户端差异
+
+安装验证检查文件、调用设置和补丁。各项的执行条件见[中文索引](SKILLS-CN.md#兼容性)。用下面的命令检查两端的本机设置和中文检索。最后一条应能查到 `poteto-tdd`。
+
+```powershell
+python -B tools/build_catalog.py --list --client dsh
+python -B tools/build_catalog.py --list --client codex
+python -B "$HOME/.agents/skills/which-skill/search.py" 回归
+```
+
+安装器在暂存副本里处理差异，不改两个上游。对 [DSH 要求用户点名](https://github.com/deepseek-ai/deepseek-harness/blob/master/.agents/notes/archived/feature/2026-08-08-user-explicit-skill-invocation.md)且缺少 `agents/openai.yaml` 的受管项，补上 [Codex 的显式调用设置](https://learn.chatgpt.com/docs/build-skills) `allow_implicit_invocation: false`。已有配置会保留。两端策略冲突或无法识别时，先核对报告里的来源和文件。命令显示的是文件设置，实际可见性还受客户端启用状态和项目配置影响。
+
+`poteto-mode` 和 `no-comments` 的 `references/` 分别带上游的 `poteto-agent.md` 和 `comment-sicko.md`。宿主支持委派且任务允许时，普通子代理可按需读这些说明。安装器不会注册 Cursor 专用角色、模型或插件。
 
 ## 迁移已有安装
 
-先按上节配置上游路径。旧版的 `tools/skill_catalog.json` 已停止跟踪，本机旧副本可以保留。检索现在读取安装目录中 `which-skill/skill_catalog.json` 和 `which-skill/SKILLS-CN.md`。本机配置、安装基线和备份都留在本机。
+先按上节配置上游路径。已有 `build/install-state.json` 且想接收新版适配时，运行 `.\update.cmd --no-fetch --accept-updates`。它会备份再更新与安装记录一致的副本，保留个人修改。没有安装记录或报告要求审查时，按以下步骤处理。
 
 1. 用 `python -B tools/install_skills.py --dry-run` 预览。检查 `pending_review` 中的安装名和原因。首次接管时，已有文件与来源不同且缺少基线的条目标为 `unknown`。
 2. 比对安装目录和对应来源，留意[补丁](#本地补丁)及[改名规则](tools/kit_config.json)。有意保留的个人改动先另存或合入个人 Skill。直接运行普通安装会保留待审查的副本。
@@ -57,7 +72,7 @@ python -B tools/verify_kit.py
 
 更新结果见 `build/REVIEW.md`，详细输出见 `build/update.log`，程序可读 `build/update-report.json`。退出码 `0` 表示成功，`1` 表示有事项需审查。验证或同步失败也会返回非零值。按报告处理后重跑原命令。来源移除或更名时，先确认替代项可用，再决定如何处置旧副本。
 
-自动发布只提交并推送 [tools/upstream_versions.json](tools/upstream_versions.json) 里的两项上游提交号，不附带标签。更新报告必须没有待审事项，安装验证必须通过。两个上游均须位于干净的 `main` 且与各自的 `origin/main` 一致。上游 Skill 目录中被 Git 忽略的文件也会阻止更新。
+自动发布只提交并推送 [tools/upstream_versions.json](tools/upstream_versions.json) 里的两项上游提交号，不附带标签。更新报告必须没有待审事项，安装验证必须通过。两个上游均须位于干净的 `main` 且与各自的 `origin/main` 一致。上游 Skill 目录和 `pstack/agents/` 中被 Git 忽略的文件也会阻止更新。
 
 本仓库须位于干净的 `main`，没有未发布的个人提交。`origin` 的推送地址只能有一个，且须与拉取地址相同。推送失败后可重试符合条件的单条版本记录提交。
 
@@ -78,7 +93,7 @@ python -B tools/verify_kit.py
 | 目标 | 在仓库根目录运行 |
 | --- | --- |
 | 预览来源、安装名和跳过项 | `python -B tools/plan_install.py --json` |
-| 列出本机调用方式和来源 | `python -B tools/build_catalog.py --list`。程序读取用 `--json` |
+| 列出本机调用方式和来源 | `python -B tools/build_catalog.py --list` 默认查 DSH。查 Codex 加 `--client codex`。程序读取用 `--json` 替换 `--list` |
 | 检查检索目录和中文索引 | `python -B tools/build_catalog.py --check`。去掉 `--check` 重新生成 |
 | 核对显式依赖 | `python -B tools/skill_deps.py --json`。自然语言中的隐含依赖还需看原文 |
 | 查看精简候选 | `python -B tools/prune_skills.py --list`。候选和保护项见[配置](tools/optional_skills.json) |

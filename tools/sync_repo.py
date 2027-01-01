@@ -21,11 +21,13 @@ def git(repo, *args):
 
 
 def check_upstream(name, repo, *, before_pull=False):
-    folder = {"pstack": PS, "matt": MT}[name].relative_to(repo)
+    folders = [str({"pstack": PS, "matt": MT}[name].relative_to(repo))]
+    if name == "pstack":
+        folders.append(str((PS.parent / "agents").relative_to(repo)))
     status = ("status", "--porcelain", "--untracked-files=all")
     if (git(repo, "branch", "--show-current") != "main" or git(repo, *status)
-            or git(repo, *status, "--ignored", "--", str(folder))):
-        raise RuntimeError(f"{name} must be on clean main, including ignored files under {folder}")
+            or git(repo, *status, "--ignored", "--", *folders)):
+        raise RuntimeError(f"{name} must be on clean main, including ignored files under {', '.join(folders)}")
     sha = git(repo, "rev-parse", "HEAD")
     if before_pull:
         if git(repo, "rev-list", "--count", "origin/main..HEAD") != "0":

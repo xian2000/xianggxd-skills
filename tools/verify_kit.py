@@ -13,6 +13,7 @@ try:
     from managed import is_link, managed_sources, materialize, patch_targets, references
     from prune_skills import options
     from scan_skill_bodies import check
+    from skill_metadata import field, frontmatter
 except (OSError, ValueError, KeyError, TypeError) as exc:
     raise SystemExit(f"[FAIL] Configuration: {exc}\nRESULT: FAILURES ABOVE")
 
@@ -136,8 +137,8 @@ def checks():
                         drift.append(f"{name}/{key}")
                 main = folder / "SKILL.md"
                 problems = check(main)
-                header = build_catalog.frontmatter(main.read_text(encoding="utf-8-sig"))
-                if build_catalog.field(header, "name") != name:
+                header = frontmatter(main.read_text(encoding="utf-8-sig"))
+                if field(header, "name") != name:
                     problems.append("wrong name")
                 if problems:
                     bodies.append(f"{name}: {', '.join(problems)}")
@@ -151,6 +152,10 @@ def checks():
         yield "Seven active patches and historical upstream bodies", list(patch_checks(sources, stage))
     yield "Pstack skills require explicit invocation", [
         r["n"] for r in rows if r["o"] == "pstack" and r["v"] != "manual"
+    ]
+    yield "Managed DSH and Codex invocation metadata", [
+        f"{r['n']}: DSH {r['v']}, Codex {r['codex']}" for r in rows if r["n"] in expected
+        and (r["v"] != r["codex"] or r["v"] == "unknown")
     ]
 
 

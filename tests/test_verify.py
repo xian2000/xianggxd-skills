@@ -35,7 +35,7 @@ class KitTest(unittest.TestCase):
             directory.mkdir(parents=True)
         shutil.copytree(KIT / "tools", self.tools, ignore=shutil.ignore_patterns(
             "__pycache__", "kit_config.local.json", "skill_catalog.json"))
-        for filename in ("SKILLS-CN.md", "WORKFLOWS-CN.md"):
+        for filename in ("SKILLS-CN.md", "WORKFLOWS-CN.md", "GETTING-STARTED-CN.md", "PLAYBOOK-CN.md"):
             (self.kit / filename).write_text("# Reference\n", encoding="utf-8")
         self.add_skill("which-skill", "See /leaf.", origin="mine")
 
@@ -261,6 +261,8 @@ class ExportTests(KitTest):
             self.assertEqual({r["n"] for r in rows}, {"mine-too", "teach", "which-skill", "route"})
             self.assertEqual({r["name"] for r in manifest["skills"]}, {r["n"] for r in rows})
             self.assertFalse(any("outside" in name for name in z.namelist()))
+            for guide in ("GETTING-STARTED-CN.md", "PLAYBOOK-CN.md"):
+                self.assertEqual(z.read("snapshot/" + guide), (self.kit / guide).read_bytes())
             self.assertEqual(z.read("snapshot/skills/which-skill/SKILLS-CN.md"),
                              (self.kit / "SKILLS-CN.md").read_bytes())
 
