@@ -67,3 +67,19 @@ class CatalogTests(unittest.TestCase):
         self.assertNotIn("extra", self.cli(search, "no-such-word"))
         (self.ws / "skill_catalog.json").unlink()
         self.assertIn("extra", self.cli(search, "extra"))
+
+    def test_search_utf8_when_redirected_under_gbk(self):
+        self.cli("tools/build_catalog.py")
+        env = dict(os.environ, PYTHONIOENCODING="gbk")
+
+        def search(word):
+            return subprocess.run([sys.executable, "-B", self.ws / "search.py", word],
+                                  env=env, capture_output=True, check=True)
+
+        with self.subTest("match"):
+            self.assertIn("回归测试", search("回归").stdout.decode("utf-8"))
+        with self.subTest("no match"):
+            self.assertIn("未找到匹配项", search("no-such-word").stdout.decode("utf-8"))
+        with self.subTest("fallback"):
+            (self.ws / "skill_catalog.json").unlink()
+            self.assertIn("目录缺失或无效", search("extra").stderr.decode("utf-8"))
