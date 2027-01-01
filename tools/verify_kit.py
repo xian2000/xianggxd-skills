@@ -1,65 +1,23 @@
-"""End-to-end acceptance check for the skills-kit. Exits 1 if anything is wrong."""
-
-import hashlib
-import json
+"""Check managed skills, historical repairs and the local which-skill bundle without writing."""
 import os
-import pathlib
+from pathlib import Path
 import re
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 
-KIT = pathlib.Path(__file__).resolve().parent.parent
-ROOT = pathlib.Path.home() / ".agents" / "skills"
-sys.path.insert(0, str(KIT / "tools"))
-from scan_skill_bodies import check  # noqa: E402
-from kit_paths import PS_REPO, MT_REPO, PS, MT, RENAME, PRUNED, KIT  # noqa: E402
+sys.dont_write_bytecode = True
+try:
+    import build_catalog
+    from kit_paths import KIT, PRUNED, PS_REPO, RENAME, ROOT
+    from managed import is_link, managed_sources, materialize, patch_targets, references
+    from prune_skills import options
+    from scan_skill_bodies import check
+except (OSError, ValueError, KeyError, TypeError) as exc:
+    raise SystemExit(f"[FAIL] Configuration: {exc}\nRESULT: FAILURES ABOVE")
 
-ok = True
-
-
-def line(label, good, detail=""):
-    global ok
-    ok = ok and good
-    print(f"[{'PASS' if good else 'FAIL'}] {label}" + (f"  {detail}" if detail else ""))
-
-
-def norm(p: pathlib.Path) -> bytes:
-    return p.read_bytes().replace(b"\r\n", b"\n").rstrip()
-
-
-def fm(text: str):
-    t = text.lstrip("\ufeff").replace("\r\n", "\n")
-    m = re.match(r"^---\n(.*?)\n---", t, re.S)
-    return m.group(1) if m else ""
-
-
-def is_manual(p: pathlib.Path) -> bool:
-    return bool(re.search(r"^disable-model-invocation:[ \t]*true", fm(p.read_text(encoding="utf-8")), re.M | re.I))
-
-
-installed = {d.name for d in ROOT.iterdir() if d.is_dir() and (d / "SKILL.md").is_file()}
-ps_names = {d.name for d in PS.iterdir() if (d / "SKILL.md").is_file()}
-# skills owned by this repo (which-skill, and anything the user distils later) live in skills/
-mine = {d.name for d in (KIT / "skills").iterdir() if d.is_dir() and (d / "SKILL.md").is_file()} if (KIT / "skills").is_dir() else set()
-# expected = every pstack skill (renamed where needed) + every installed matt category + this repo's own skills
-_exp = {RENAME.get(n, n) for n in ps_names}
-_exp |= {p.parent.name for c in ("engineering", "productivity", "in-progress") for p in MT.glob(f"{c}/*/SKILL.md")}
-_exp |= mine
-line(f"installed set == pstack({len(ps_names)}) + matt(36) + mine({len(mine)})",
-     installed == (_exp - PRUNED), f"actual {len(installed)}, expected {len(_exp - PRUNED)}; unexpected {sorted(installed - _exp)}; missing {sorted((_exp - PRUNED) - installed)}")
-for m in sorted(mine):
-    same = (KIT / "skills" / m).is_dir() and (ROOT / m).is_dir() and all(
-        norm(p) == norm(ROOT / m / p.relative_to(KIT / "skills" / m))
-        for p in (KIT / "skills" / m).rglob("*") if p.is_file() and p.name not in ("skill_catalog.json", "SKILLS-CN.md"))
-    line(f"own skill installed and identical to the repo copy: {m}", same or m in PRUNED)
-ps_installed = {RENAME.get(n, n) for n in ps_names}
-line("pstack: all 60 installed (colliding ones renamed)", ps_installed <= installed, f"missing {sorted(ps_installed - installed)}")
-mt_names = {p.parent.name for c in ("engineering", "productivity", "in-progress") for p in (MT / c).glob("*/SKILL.md")}
-line("matt: 36 installed (engineering+productivity+in-progress)", mt_names <= installed, f"missing {sorted(mt_names - installed)}")
-
-# --- patches really applied, byte-exact against the good upstream revision ---
-good = {
-    # skill -> last upstream commit that still carried the full text (git log -1 <cut>^ -- <file>)
+# Last full upstream body before each deletion.
+RESTORED = {
     "principle-exhaust-the-design-space": "45c66fde",
     "principle-migrate-callers-then-delete-legacy-apis": "e8d856f0",
     "principle-guard-the-context-window": "b0b9c7a0",
@@ -67,96 +25,150 @@ good = {
     "principle-encode-lessons-in-structure": "00b14f1d",
     "principle-type-system-discipline": "00b14f1d",
 }
-for s, rev in good.items():
-    up = subprocess.run(["git", "-C", str(PS_REPO), "show", f"{rev}:pstack/skills/{s}/SKILL.md"], capture_output=True).stdout
-    line(f"patched body == upstream full version: {s}", norm(ROOT / s / "SKILL.md") == up.replace(b"\r\n", b"\n").rstrip())
-sp = (ROOT / "setup-pstack" / "SKILL.md").read_text(encoding="utf-8")
-line("setup-pstack is manual-only in DSH", is_manual(ROOT / "setup-pstack" / "SKILL.md"))
-a = fm(sp).replace("\r", "")
-b = fm((PS / "setup-pstack" / "SKILL.md").read_text(encoding="utf-8")).replace("\r", "")
-line("setup-pstack differs from upstream by exactly that one line", a == b + "\ndisable-model-invocation: true" and sp.count("disable-model-invocation") == 1)
 
-# --- the four restored skills are byte-identical to upstream and auto-visible ---
-for s in ("prototype", "diagnosing-bugs", "research", "perfect-docs"):
-    up = next(p for p in MT.rglob("SKILL.md") if p.parent.name == s)
-    same = norm(ROOT / s / "SKILL.md") == norm(up)
-    line(f"restored to upstream & auto-visible: {s}", same and not is_manual(ROOT / s / "SKILL.md"))
 
-# --- nothing else drifted from upstream, except by design ---
-expected_drift = set(good) | {"setup-pstack", "which-skill"} | set(RENAME.values())
-# names owned by Matt even though pstack has a skill of the same name
-matt_owned = {p.parent.name for p in MT.rglob("SKILL.md")}
-drift = []
-for name in sorted(installed - expected_drift):
-    mine = ROOT / name
-    inv = {v: k for k, v in RENAME.items()}
-    if name in inv:
-        src = PS / inv[name]
-    elif name in ps_names and name not in matt_owned:
-        src = PS / name
-    elif name in matt_owned:
-        src = next(p for p in MT.rglob("SKILL.md") if p.parent.name == name).parent
-    else:
-        continue  # not from either upstream (DSH built-ins etc.)
-    if not src.is_dir():
-        continue
-    mine_files = {str(p.relative_to(mine)).replace("\\", "/"): p for p in mine.rglob("*") if p.is_file()}
-    src_files = {str(p.relative_to(src)).replace("\\", "/"): p for p in src.rglob("*") if p.is_file()}
-    if set(mine_files) != set(src_files) or any(norm(mine_files[k]) != norm(src_files[k]) for k in mine_files):
-        drift.append(name)
-line("no unexpected drift from upstream", not drift, f"drifted: {drift}")
+def normalized(data):
+    return data if b"\0" in data else data.replace(b"\r\n", b"\n")
 
-# --- body integrity over everything installed ---
-flagged = {d.name: p for d in sorted(ROOT.iterdir()) if d.is_dir() and (d / "SKILL.md").is_file() for p in check(d / "SKILL.md")}
-line("no truncated skill bodies", not flagged, str(flagged))
 
-# --- catalog matches reality ---
-cat = json.loads((KIT / "tools" / "skill_catalog.json").read_text(encoding="utf-8"))
-line("catalog covers every installed skill", {r["n"] for r in cat} == installed, f"catalog {len(cat)}")
-wrong = [r["n"] for r in cat if (r["v"] == "manual") != is_manual(ROOT / r["n"] / "SKILL.md")]
-line("catalog auto/manual flags are correct", not wrong, str(wrong))
-auto = sorted(r["n"] for r in cat if r["v"] == "auto")
-# Auto-visible is not a fixed list: it is "no disable-model-invocation in the frontmatter".
-# Check the rule, and report the list so a change is visible. The pstack skills are all
-# manual-only by design (setup-pstack via a local patch), which is worth asserting.
-pstack_auto = sorted(r["n"] for r in cat if r["o"] == "pstack" and r["v"] == "auto")
-matt_auto = sorted(r["n"] for r in cat if r["o"] == "matt" and r["v"] == "auto")
-line("auto-visible set follows the frontmatter rule", auto == sorted(r["n"] for r in cat if not is_manual(ROOT / r["n"] / "SKILL.md")) if all((ROOT / r["n"] / "SKILL.md").is_file() for r in cat) else False)
-line("pstack skills are all manual-only in DSH", not pstack_auto, f"auto: {pstack_auto}")
-line("matt auto-visible skills are the 12 the author marks model-invoked", matt_auto == sorted(
-    ["code-review", "codebase-design", "diagnosing-bugs", "domain-modeling", "grilling", "perfect-docs",
-     "pr", "prototype", "research", "tdd", "wizard", "writing-for-agents"]), " ".join(matt_auto))
-print(f"       auto-visible now ({len(auto)}): {' '.join(auto)}")
+def files(folder):
+    result = {}
+    if is_link(folder):
+        raise ValueError(f"Linked directory: {folder}")
+    for path in folder.rglob("*"):
+        if is_link(path):
+            raise ValueError(f"Linked path: {path}")
+        key = path.relative_to(folder).as_posix()
+        result[key] = normalized(path.read_bytes()) if path.is_file() else None
+    return result
 
-# --- bundled copies inside which-skill are current ---
-ws = ROOT / "which-skill"
-line("which-skill bundles a current catalog", (ws / "skill_catalog.json").is_file() and json.loads((ws / "skill_catalog.json").read_text(encoding="utf-8")) == cat)
-hb = KIT / "SKILLS-CN.md"
-line("which-skill bundles the handbook", (ws / "SKILLS-CN.md").is_file() and norm(ws / "SKILLS-CN.md") == norm(hb), "" if (ws / "SKILLS-CN.md").is_file() else "not bundled yet")
 
-# --- patches/candidate/ holds backups only: nothing there may duplicate an active patch ---
-def _target(p):
-    for ln in p.read_text(encoding="utf-8", errors="replace").splitlines():
-        if ln.startswith("+++ b/"):
-            return ln[6:].split("/")[0]
-    return None
-active_targets = {_target(p) for p in (KIT / "patches").glob("*.patch")}
-candidates = sorted(p.name for p in (KIT / "patches" / "candidate").glob("*.patch"))
-line("candidate patches stay out of patches/", all(_target(KIT / "patches" / "candidate" / n) not in active_targets for n in candidates), str(candidates))
-line("7 active patches", len(list((KIT / "patches").glob("*.patch"))) == 7, str(sorted(p.name for p in (KIT / "patches").glob("*.patch"))))
+def patch_checks(sources, stage):
+    targets = [target for _, target in patch_targets()]
+    required = set(RESTORED) | {"setup-pstack"}
+    if len(targets) != len(required) or set(targets) != required:
+        yield f"expected seven repairs, found {sorted(targets)}"
+    for candidate in sorted((KIT / "patches/candidate").glob("*.patch")):
+        if any(line.startswith("+++ b/") and line[6:].split("/")[0] in targets
+               for line in candidate.read_text(encoding="utf-8").splitlines()):
+            yield f"candidate duplicates an active target: {candidate.name}"
 
-# --- optional-skills config is coherent with the dependency graph ---
-import subprocess
-subprocess.run([sys.executable, str(KIT / "tools" / "skill_deps.py"), "--json"], capture_output=True, cwd=str(KIT))
-opt = json.loads((KIT / "tools" / "optional_skills.json").read_text(encoding="utf-8"))
-deps = {r["name"]: set(r["referenced_by"]) - {"which-skill", "poteto-help", "ask-matt"} for r in json.loads((KIT / "build" / "deps.json").read_text(encoding="utf-8"))}
-prot = {x["name"] for x in opt.get("protected", [])}
-listed = {e["name"] for g in opt["groups"].values() for e in g["optional"]}
-line("every optional entry is installed or pruned on this machine", listed <= (installed | PRUNED), f"unknown {sorted(listed - installed - PRUNED)}")
-line("optional and protected are disjoint", not (set(listed) & prot))
-unknown_prot = sorted(prot - installed)
-line("every protected entry is an installed skill", not unknown_prot, str(unknown_prot))
-line("pruned list matches reality (in the list <=> not installed)", PRUNED == {n for n in listed if n not in installed}, f"pruned: {sorted(PRUNED)}")
+    for name in sorted(required):
+        path = stage / name / "SKILL.md"
+        if name not in sources or not path.is_file():
+            yield f"missing patch target: {name}"
+            continue
+        if name == "setup-pstack":
+            src = normalized((sources[name][1] / "SKILL.md").read_bytes())
+            actual = normalized(path.read_bytes())
+            flag = b"disable-model-invocation: true\n"
+            if actual.count(flag) != 1 or actual.replace(flag, b"") != src.replace(flag, b""):
+                yield "setup-pstack: expected only the manual invocation flag"
+            continue
+        revision = RESTORED[name]
+        rel = (sources[name][1] / "SKILL.md").relative_to(PS_REPO).as_posix()
+        result = subprocess.run(["git", "-C", str(PS_REPO), "show", f"{revision}:{rel}"],
+                                env=dict(os.environ, GIT_NO_LAZY_FETCH="1"), capture_output=True)
+        if result.returncode:
+            yield f"{name}: missing history at {revision}. Check the local pstack clone."
+        elif normalized(path.read_bytes()).rstrip() != normalized(result.stdout).rstrip():
+            yield f"{name}: restoration differs from {revision}"
 
-print("\nRESULT:", "ALL PASS" if ok else "FAILURES ABOVE")
-sys.exit(0 if ok else 1)
+
+def alias_errors(folder, content, active):
+    for key, data in content.items():
+        if not key.endswith(".md") or data is None:
+            continue
+        text = data.decode("utf-8")
+        refs = references(text)
+        for old in refs.intersection(RENAME):
+            yield f"{folder.name}/{key}: stale pstack reference {old}, expected {RENAME[old]}"
+        for alias in refs.intersection(RENAME.values()) - active:
+            yield f"{folder.name}/{key}: missing alias {alias}"
+        if folder.name == "poteto-help" and key == "SKILL.md":
+            for alias in RENAME.values():
+                link = f"../{alias}/SKILL.md"
+                if f"/{alias}" not in text or f"]({link})" not in text or not (folder / link).is_file():
+                    yield f"poteto-help/SKILL.md: missing command or broken link to {alias}"
+
+
+def checks():
+    sources = managed_sources()
+    rows = build_catalog.build()
+    installed = {row["n"] for row in rows}
+    expected = sources.keys() - PRUNED
+    external = installed - sources.keys()
+    print(f"[INFO] External skills ({len(external)}):", ", ".join(sorted(external)) or "none")
+    yield f"Managed installation ({len(expected)} expected)", [
+        *(f"missing {n}/SKILL.md" for n in sorted(expected - installed)),
+        *(f"{n} is installed but marked pruned" for n in sorted(PRUNED & installed)),
+    ]
+    groups, explicit, protected = options()
+    optional = {e["name"] for group in [*groups.values(), explicit] for e in group}
+    yield "Optional and protected skills", [
+        *(f"unknown {n}" for n in sorted((optional | protected) - sources.keys())),
+        *(f"protected and optional: {n}" for n in sorted(protected & optional)),
+        *(f"invalid pruned entry: {n}" for n in sorted(PRUNED - optional)),
+    ]
+    bundle = build_catalog.bundle(rows)
+    yield "Installed which-skill catalog and handbook", [
+        f"stale or missing which-skill/{path.name}" for path, data in bundle.items()
+        if not path.is_file() or path.read_bytes() != data
+    ]
+
+    drift, bodies, aliases = [], [], []
+    with TemporaryDirectory() as tmp:
+        stage = Path(tmp)
+        for name, (origin, src) in sources.items():
+            if name in PRUNED and name not in RESTORED and name != "setup-pstack":
+                continue
+            try:
+                materialize(name, origin, src, stage / name)
+                if name in PRUNED or name not in installed:
+                    continue
+                folder = ROOT / name
+                wanted, actual = files(stage / name), files(folder)
+                if name == "which-skill":
+                    for path in bundle:
+                        actual.pop(path.name, None)
+                for key in sorted(wanted.keys() | actual.keys()):
+                    if key not in wanted or key not in actual or actual[key] != wanted[key]:
+                        drift.append(f"{name}/{key}")
+                main = folder / "SKILL.md"
+                problems = check(main)
+                header = build_catalog.frontmatter(main.read_text(encoding="utf-8-sig"))
+                if build_catalog.field(header, "name") != name:
+                    problems.append("wrong name")
+                if problems:
+                    bodies.append(f"{name}: {', '.join(problems)}")
+                if origin == "pstack":
+                    aliases.extend(alias_errors(folder, actual, expected & installed))
+            except (OSError, ValueError) as exc:
+                drift.append(f"{name}: {exc}")
+        yield "Managed files match sources, patches and renames", drift
+        yield "Managed SKILL.md bodies and names", bodies
+        yield "Pstack alias commands and links", aliases
+        yield "Seven active patches and historical upstream bodies", list(patch_checks(sources, stage))
+    yield "Pstack skills require explicit invocation", [
+        r["n"] for r in rows if r["o"] == "pstack" and r["v"] != "manual"
+    ]
+
+
+def main():
+    passed = True
+    try:
+        for label, issues in checks():
+            print(f"[{'FAIL' if issues else 'PASS'}] {label}")
+            for issue in issues:
+                print("  ", issue)
+            if issues:
+                passed = False
+    except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError) as exc:
+        print(f"[FAIL] {exc}")
+        passed = False
+    print("\nRESULT:", "ALL PASS" if passed else "FAILURES ABOVE")
+    return int(not passed)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

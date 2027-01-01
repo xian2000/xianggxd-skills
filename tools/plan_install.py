@@ -1,49 +1,40 @@
-"""Compute the install plan: which upstream skills to add, which collide, which are patched.
-
-Usage: python plan_install.py [--json]
-"""
-
+"""Preview a first install, optionally as JSON."""
+import argparse
 import json
-import pathlib
-import sys
-from kit_paths import PS_REPO, MT_REPO, PS, MT, RENAME, SKIP, PRUNED, KIT  # noqa: E402
 
-HOME = pathlib.Path.home()
-INSTALLED = HOME / ".agents" / "skills"
-UPSTREAM = {
-    "pstack": PS,
-}
+from kit_paths import PRUNED, ROOT
+from managed import SOURCES, managed_sources
 
 
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args()
+    plan = {key: {"upstream_total": 0, "to_install": [], "skipped": [], "renamed": {}} for key in SOURCES}
+    try:
+        for name, (origin, src) in managed_sources().items():
+            row = plan[origin]
+            row["upstream_total"] += 1
+            if name in PRUNED or (ROOT / name).exists():
+                reason = "pruned" if name in PRUNED else "already installed"
+                row["skipped"].append({"upstream": src.name, "installed_as": name, "reason": reason})
+            else:
+                row["to_install"].append({"upstream": src.name, "install_as": name})
+                if name != src.name:
+                    row["renamed"][src.name] = name
+    except (OSError, ValueError) as e:
+        parser.error(str(e))
 
-def dirs(root):
-    return {p.name for p in root.iterdir() if p.is_dir() and (p / "SKILL.md").is_file()}
+    if args.json:
+        print(json.dumps(plan, ensure_ascii=False, indent=2))
+    else:
+        for origin, row in plan.items():
+            print(f"[{origin}] {row['upstream_total']} skills")
+            for item in row["to_install"]:
+                print(f"  + {item['install_as']}")
+            for item in row["skipped"]:
+                print(f"  = {item['installed_as']} ({item['reason']})")
 
 
-have = dirs(INSTALLED)
-plan = {}
-for src, root in UPSTREAM.items():
-    up = dirs(root)
-    to_install, skipped = [], []
-    for name in sorted(up):
-        target = RENAME.get(name, name)
-        if target in have:
-            skipped.append({"upstream": name, "installed_as": target, "reason": "already installed"})
-        else:
-            to_install.append({"upstream": name, "install_as": target})
-    plan[src] = {
-        "upstream_total": len(up),
-        "to_install": to_install,
-        "skipped": skipped,
-        "renamed": {k: v for k, v in RENAME.items() if k in up and v not in have},
-    }
-
-if "--json" in sys.argv:
-    print(json.dumps(plan, ensure_ascii=False, indent=2))
-else:
-    for src, p in plan.items():
-        print(f"[{src}] upstream has {p['upstream_total']} skills")
-        print(f"  to install : {len(p['to_install'])}")
-        print(f"  skipped    : {[s['upstream'] for s in p['skipped']]}")
-        print(f"  renamed    : {p['renamed']}")
-    print(f"\ninstalled before: {len(have)}  ->  after: {len(have) + sum(len(p['to_install']) for p in plan.values())}")
+if __name__ == "__main__":
+    main()

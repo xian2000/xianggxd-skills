@@ -2,7 +2,8 @@
 build/
 upstream/
 
-# which-skill 安装时打包进 skill 目录的副本；源文件在根目录和 tools/
+# 安装态检索目录只留在本机。旧版本生成的目录不再参与同步。
+tools/skill_catalog.json
 skills/*/skill_catalog.json
 skills/*/SKILLS-CN.md
 

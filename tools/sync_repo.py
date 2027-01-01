@@ -1,134 +1,101 @@
-"""Commit and push the kit when its content actually changed.
-
-Called by update.cmd after the daily refresh. Deliberately conservative:
-
-  * builds first (catalog + bundled copies), then compares the tracked files
-  * commits ONLY if a tracked file's content differs from HEAD (timestamps alone
-    never cause a commit, so an idle day produces no empty commits)
-  * REFUSES to push when the report says a human must review something
-    (patch conflict, local-vs-upstream drift, a skill removed upstream, a
-    suspicious body) -- that state is kept local and reported in the session
-  * never force-pushes, never touches the upstream clones, never commits the
-    machine specific file (kit_config.local.json) or build/
-
-Usage:
-    python sync_repo.py              # commit + push if there is something to push
-    python sync_repo.py --check      # report only, change nothing
-    python sync_repo.py --message "..."   # override the commit message
-Exit code: 0 nothing to do or pushed; 1 needs review (not pushed); 2 git error.
-"""
-
+"""Verify the installation and publish only the two upstream commit IDs."""
 import argparse
 import json
-import pathlib
+import os
 import subprocess
 import sys
 
-KIT = pathlib.Path(__file__).resolve().parent.parent
-REPORT = KIT / "build" / "update-report.json"
-NEVER = {"build", "tools/kit_config.local.json", "__pycache__"}
+from kit_paths import KIT, MT, MT_REPO, PS, PS_REPO
+
+REPORT = KIT / "build/update-report.json"
+RECORD = "tools/upstream_versions.json"
+SUBJECT = "chore(kit): record verified upstream revisions"
 
 
-def git(*args, check=False):
-    r = subprocess.run(["git", *args], cwd=str(KIT), capture_output=True, text=True, encoding="utf-8", errors="replace")
-    if check and r.returncode != 0:
-        raise RuntimeError((r.stderr or r.stdout).strip()[:400])
-    return r
+def git(repo, *args):
+    p = subprocess.run(["git", *args], cwd=repo, capture_output=True, timeout=120,
+                       encoding="utf-8", errors="replace", env=dict(os.environ, GIT_OPTIONAL_LOCKS="0"))
+    if p.returncode:
+        raise RuntimeError((p.stderr or p.stdout).strip()[:500])
+    return p.stdout.strip()
 
 
-def _norm(data: bytes) -> bytes:
-    """Line endings are not content: CRLF vs LF must never count as a change."""
-    return data.replace(b"\r\n", b"\n")
+def check_upstream(name, repo, *, before_pull=False):
+    folder = {"pstack": PS, "matt": MT}[name].relative_to(repo)
+    status = ("status", "--porcelain", "--untracked-files=all")
+    if (git(repo, "branch", "--show-current") != "main" or git(repo, *status)
+            or git(repo, *status, "--ignored", "--", str(folder))):
+        raise RuntimeError(f"{name} must be on clean main, including ignored files under {folder}")
+    sha = git(repo, "rev-parse", "HEAD")
+    if before_pull:
+        if git(repo, "rev-list", "--count", "origin/main..HEAD") != "0":
+            raise RuntimeError(f"{name} has unpublished commits on main")
+    elif git(repo, "rev-parse", "origin/main") != sha:
+        raise RuntimeError(f"{name} must match origin/main")
+    return sha
 
 
-def changed_files() -> list:
-    """Files whose CONTENT differs from HEAD, ignoring line endings.
-
-    Untracked new files count as changed. A file git reports as modified only
-    because of CRLF/LF is filtered out, so regenerating a file with identical
-    content never produces a commit (otherwise every machine would fight the
-    others with whitespace-only commits).
-    """
-    out = []
-    r = git("status", "--porcelain", "--untracked-files=all")
-    for line in r.stdout.splitlines():
-        code, path = line[:2], line[3:]
-        if not path or path.endswith("/"):
-            continue
-        p = path.replace("\\", "/")
-        if p.split("/")[0] in NEVER or p in NEVER or p.endswith(".pyc"):
-            continue
-        f = KIT / path
-        if code.strip() in ("M", "MM", "AM", "T") and f.is_file():
-            head = git("show", f"HEAD:{p}")
-            if head.returncode == 0 and _norm(head.stdout.encode("utf-8")) == _norm(f.read_bytes()):
-                continue  # line endings only
-        out.append((code.strip(), path))
-    return out
+def upstream_versions():
+    versions = {"pstack": check_upstream("pstack", PS_REPO),
+                "matt": check_upstream("matt", MT_REPO)}
+    return json.dumps(versions, indent=2) + "\n"
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--check", action="store_true")
-    ap.add_argument("--message", default=None)
-    ap.add_argument("--allow-review", action="store_true", help="push even if the report asks for a human review")
-    a = ap.parse_args()
+def verify():
+    p = subprocess.run([sys.executable, "-B", str(KIT / "tools/verify_kit.py")], cwd=KIT)
+    if p.returncode:
+        raise RuntimeError("Installation verification failed")
 
-    if not (KIT / ".git").is_dir():
-        print("not a git repository; nothing to sync (run the initial setup in README.md)")
-        return 0
-    if git("remote", "get-url", "origin", check=True).stdout.strip() == "":
-        print("no 'origin' remote; nothing to sync")
-        return 0
 
-    # refresh generated files so the comparison sees the current state
-    for tool in ("build_catalog.py", "install_kit_skills.py"):
-        subprocess.run([sys.executable, str(KIT / "tools" / tool)], cwd=str(KIT), capture_output=True)
+def publish(content, check):
+    if git(KIT, "branch", "--show-current") != "main":
+        raise RuntimeError("Automatic publishing requires main")
+    if git(KIT, "status", "--porcelain", "--untracked-files=all"):
+        raise RuntimeError("Kit has local edits. Publish them manually before syncing.")
+    if git(KIT, "remote", "get-url", "--push", "--all", "origin") != git(KIT, "remote", "get-url", "origin"):
+        raise RuntimeError("Automatic publishing requires a single matching origin URL")
+    base = git(KIT, "rev-parse", "origin/main")
+    head = git(KIT, "rev-parse", "HEAD")
+    path = KIT / RECORD
+    if head == base:
+        if path.read_text(encoding="utf-8") == content:
+            return "Upstream revisions unchanged"
+        if check:
+            return f"Would publish {RECORD}"
+        path.write_text(content, encoding="utf-8", newline="\n")
+        git(KIT, "commit", "--only", "-m", SUBJECT, "--", RECORD)
+        head = git(KIT, "rev-parse", "HEAD")
 
-    changes = changed_files()
-    if not changes:
-        print("nothing to commit: kit content unchanged")
-        return 0
+    # Retry only a single verified record commit. Never push an unrelated local ancestor.
+    if (git(KIT, "show", "-s", "--format=%P", head) != base
+            or git(KIT, "show", "-s", "--format=%B", head) != SUBJECT
+            or git(KIT, "diff", "--name-only", base, head) != RECORD
+            or git(KIT, "show", f"{head}:{RECORD}") != content.strip()):
+        raise RuntimeError("Local commits need manual review. Nothing pushed.")
+    if check:
+        return f"Would retry {head[:10]}"
+    remote = git(KIT, "ls-remote", "--refs", "origin", "refs/heads/main")
+    if remote != f"{base}\trefs/heads/main":
+        raise RuntimeError("Remote main changed or is missing. Review the remote before retrying.")
+    git(KIT, "push", "--no-follow-tags", "origin", f"{head}:refs/heads/main")
+    return f"pushed {head[:10]} ({RECORD})"
 
-    needs_review = False
-    if REPORT.is_file():
-        needs_review = bool(json.loads(REPORT.read_text(encoding="utf-8")).get("needs_review"))
-    if needs_review and not a.allow_review:
-        print("NOT committed: the update report says a human must review something first.")
-        for _, p in changes:
-            print("   pending:", p)
-        print("   (see build/REVIEW.md; re-run after resolving, or pass --allow-review to push anyway)")
-        return 1
 
-    if a.check:
-        print(f"would commit {len(changes)} file(s):")
-        for _, p in changes:
-            print("   ", p)
-        return 0
-
-    git("add", "-A", "--", ".", check=True)
-    # make sure the machine specific file never lands in a commit even if .gitignore changes
-    git("reset", "-q", "--", "tools/kit_config.local.json")
-    msg = a.message or "chore(kit): daily refresh " + json.loads(REPORT.read_text(encoding="utf-8"))["when"][:10] if REPORT.is_file() and not a.message else (a.message or "chore(kit): refresh")
-    r = git("commit", "-q", "-m", msg)
-    if r.returncode != 0:
-        print("commit failed or nothing staged:", (r.stderr or r.stdout).strip()[:300])
-        return 2
-    sha = git("rev-parse", "--short", "HEAD").stdout.strip()
-    branch = git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
-    # push to the same branch name on origin; never create a differently named branch
-    p = git("push", "origin", f"{branch}:{branch}")
-    if p.returncode != 0:
-        print(f"committed {sha} but PUSH FAILED:", (p.stderr or p.stdout).strip()[:400])
-        print("   the commit stays local; fix the cause and run sync_repo.py again")
-        return 2
-    print(f"pushed {sha} ({len(changes)} file(s))")
-    return 0
+def sync(check=False):
+    if json.loads(REPORT.read_text(encoding="utf-8")).get("needs_review") is not False:
+        raise RuntimeError("Resolve the update report before publishing")
+    content = upstream_versions()
+    verify()
+    if upstream_versions() != content:
+        raise RuntimeError("Upstream changed during verification")
+    return publish(content, check)
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="verify and preview without writing or pushing")
     try:
-        sys.exit(main())
-    except RuntimeError as e:
-        print("git error:", e)
-        sys.exit(2)
+        print(sync(parser.parse_args().check))
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
+        print(f"Sync stopped: {exc}", file=sys.stderr)
+        raise SystemExit(2)

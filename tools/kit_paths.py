@@ -25,6 +25,7 @@ import os
 import pathlib
 
 KIT = pathlib.Path(__file__).resolve().parent.parent
+ROOT = pathlib.Path(os.environ.get("DSH_SKILLS_DIR", pathlib.Path.home() / ".agents" / "skills"))
 _TOOLS = KIT / "tools"
 
 
@@ -50,17 +51,9 @@ PRUNED = set(LOCAL.get("pruned", []))
 
 _UP = _M.get("upstream_repos", {})
 _ROOT = os.environ.get("DSH_SKILLS_UPSTREAM_ROOT")
-if not _ROOT and not (_UP.get("pstack") and _UP.get("matt")):
-    # A fresh clone has no machine config yet. Say what to do instead of a KeyError traceback.
-    _msg = (
-        "本机还没有配置上游仓库的位置。二选一：\n"
-        "  1) 把 tools/kit_config.local.example.json 复制为 tools/kit_config.local.json，"
-        "填上两个上游 clone 的路径；或\n"
-        "  2) 设置环境变量 DSH_SKILLS_UPSTREAM_ROOT，指向一个含有 plugins\\ 和 skills\\ 的目录。\n"
-        "上游仓库：https://github.com/cursor/plugins  和  https://github.com/mattpocock/skills"
-    )
-    raise SystemExit(_msg)
-PS_REPO = pathlib.Path(_ROOT, "plugins") if _ROOT else pathlib.Path(_UP["pstack"])
-MT_REPO = pathlib.Path(_ROOT, "skills") if _ROOT else pathlib.Path(_UP["matt"])
+# Catalog, restore and own-only installs also work without configured clones.
+_DEFAULT = KIT / "upstream"
+PS_REPO = pathlib.Path(_ROOT, "plugins") if _ROOT else pathlib.Path(_UP.get("pstack") or _DEFAULT / "plugins")
+MT_REPO = pathlib.Path(_ROOT, "skills") if _ROOT else pathlib.Path(_UP.get("matt") or _DEFAULT / "skills")
 PS = PS_REPO / _UP["pstack_skills_subpath"]
 MT = MT_REPO / _UP["matt_skills_subpath"]

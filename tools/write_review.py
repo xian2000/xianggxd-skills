@@ -1,100 +1,66 @@
-"""Turn build/update-report.json into build/REVIEW.md for the human, and print a summary.
-
-The scheduled job calls this after update_skills.py. REVIEW.md is written every run;
-its first line says plainly whether anything needs attention.
-"""
-
+"""Run one daily job and format its local report, or reprint a saved report."""
 import json
-import pathlib
+import subprocess
 import sys
 
-KIT = pathlib.Path(__file__).resolve().parent.parent
-REPORT = KIT / "build" / "update-report.json"
-OUT = KIT / "build" / "REVIEW.md"
+from install_skills import write_json
+from update_skills import REPORT, main as update
+from sync_repo import sync, verify
 
-NOTES = {
-    "diagnosing-bugs": "本地版本比上游多一行 `disable-model-invocation: true`（模型不会自动调用它）。上游没有这一行。",
-    "perfect-docs": "本地版本比上游多一行 `disable-model-invocation: true`。上游没有这一行。",
-    "prototype": "本地版本比上游多一行 `disable-model-invocation: true`。上游没有这一行。",
-    "research": "本地版本比上游多一行 `disable-model-invocation: true`。上游没有这一行。",
-    "setup-matt-pocock-skills": "上游更新了措辞（区分术语表和 agent 上下文文件、补充了符号链接的处理）。",
-    "wayfinder": "上游更新了一处措辞（决议指针写到哪个标题下）。",
+REASONS = {
+    "unknown": "缺少安装基线",
+    "source_changed": "来源改变",
+    "upstream": "来源内容有更新",
+    "local": "本地有改动",
+    "both": "本地和来源都已改变",
 }
 
 
-def main() -> int:
-    if not REPORT.is_file():
-        print("no update report yet; run update.cmd first")
-        return 0
-    r = json.loads(REPORT.read_text(encoding="utf-8"))
-    L = []
-    review = r.get("needs_review")
-    L.append("# skills-kit 更新报告" + ("：有事项需要你审查" if review else "：一切正常"))
-    L.append("")
-    L.append(f"运行时间：{r['when']}")
-    L.append("")
-    L.append("## 这次做了什么")
-    L.append("")
-    L.append(f"- 拉取上游：{'; '.join(r['fetched']) or '未联网（--no-fetch）'}")
-    L.append(f"- 新安装的 skill：{', '.join(r['installed_new']) or '无'}")
-    L.append(f"- 已更新的 skill：{', '.join(r['updated']) or '无'}")
-    L.append("- 本地补丁：" + "；".join(f"{p['patch'].split('-restore-')[-1][:-6]} → {p['status']}" for p in r["patches"]))
-    L.append(f"- 正文完整性扫描：{'通过，无缺陷' if not r['body_scan_flagged'] else '发现 ' + str(len(r['body_scan_flagged'])) + ' 个可疑'}")
-    L.append("")
-    if not review:
-        L.append("不需要你做任何事。")
-        OUT.write_text("\n".join(L) + "\n", encoding="utf-8")
-        print("\n".join(L))
-        return 0
+def render(data):
+    status = "有事项需要审查" if data["needs_review"] else "通过"
+    lines = [f"# Skills 更新报告 · {status}", "", data["when"], "",
+             f"- 上游　{' / '.join(data['fetched']) or '未拉取'}",
+             f"- 新装　{', '.join(data['installed_new']) or '无'}",
+             f"- 已更新　{', '.join(data['updated']) or '无'}",
+             f"- 补丁　{len(data['patches'])} 项已检查",
+             f"- 验证和同步　{data.get('delivery', '未执行')}"]
+    for entry in data["pending_review"]:
+        reason = REASONS.get(entry.get("reason"), "需要比对")
+        lines.append(f"- 保留本地副本　{entry['skill']}，{reason}")
+    for key, label in (("removed_upstream", "来源已移除，保留本机副本"),
+                       ("body_scan_flagged", "正文异常"), ("conflicts", "补丁冲突"),
+                       ("errors", "错误")):
+        lines.extend(f"- {label}　{item}" for item in data[key])
+    if data["pending_review"]:
+        lines += ["", "先比对本地和来源。确认替换后执行 "
+                  "\x60python -B tools/install_skills.py --force 安装名\x60，旧版保存在 \x60build/backup/\x60。"]
+    text = "\n".join(lines) + "\n"
+    REPORT.with_name("REVIEW.md").write_text(text, encoding="utf-8")
+    print(text)
 
-    L.append("## 需要你决定的事")
-    L.append("")
-    if r["conflicts"]:
-        L.append("### 补丁冲突（必须处理）")
-        L.append("")
-        L.append("上游改动了我们打过补丁的文件，补丁无法自动应用。已安装的版本**保持原样未被覆盖**。")
-        L.append("请打开对应 skill 对照上游新版本，手工合并后更新 `patches/` 里的补丁文件：")
-        L.append("")
-        for c in r["conflicts"]:
-            L.append(f"- `{c}`")
-        L.append("")
-    if r["pending_review"]:
-        L.append("### 本地版本与上游不一致（不会自动覆盖）")
-        L.append("")
-        L.append("这些 skill 你本地装的版本和上游最新版不一样。更新脚本**不会**擅自覆盖。")
-        L.append("确认想换成上游版本时，执行：`update.cmd --accept-updates`（会先备份到 `build\\backup\\`）。")
-        L.append("")
-        for x in r["pending_review"]:
-            L.append(f"- **{x['skill']}**（{x['source']}）" + (f"：{NOTES.get(x['skill'], '')}" if x["skill"] in NOTES else ""))
-        L.append("")
-    if r.get("removed_upstream"):
-        L.append("### 上游已删除的 skill")
-        L.append("")
-        L.append("上游仓库里已经没有这些 skill 了。本地的副本**保留未删**，由你决定是否移除：")
-        L.append("")
-        for n in r["removed_upstream"]:
-            L.append(f"- `{n}`")
-        L.append("")
-    if r["body_scan_flagged"]:
-        L.append("### 正文疑似残缺")
-        L.append("")
-        L.append("扫描发现下列 skill 的正文像被截断过（和之前上游那两个缺陷同类）。请打开看一眼：")
-        L.append("")
-        for l in r["body_scan_flagged"]:
-            L.append(f"- {l}")
-        L.append("")
-    if r["errors"]:
-        L.append("### 运行错误")
-        L.append("")
-        for e in r["errors"]:
-            L.append(f"- `{e[:300]}`")
-        L.append("")
-    L.append("---")
-    L.append("完整原始数据：`build\\update-report.json`　日志：`build\\update.log`")
-    OUT.write_text("\n".join(L) + "\n", encoding="utf-8")
-    print("\n".join(L))
-    return 1 if review else 0
+
+def main(args):
+    run = args[:1] == ["--run"]
+    rc = update(args[1:]) if run else 0
+    data = json.loads(REPORT.read_text(encoding="utf-8"))
+    if run:
+        data["delivery"] = "待审查，未推送"
+        if not rc and not data["needs_review"]:
+            try:
+                if not data["fetched"] or "--no-fetch" in args:
+                    verify()
+                    data["delivery"] = "本机验证通过，离线模式跳过推送"
+                else:
+                    data["delivery"] = sync()
+            except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
+                data["delivery"] = "未完成，见错误和 build/update.log"
+                data["errors"].append(str(exc))
+                data["needs_review"] = True
+                rc = 2
+        write_json(REPORT, data)
+    render(data)
+    return rc or int(data["needs_review"])
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main(sys.argv[1:]))

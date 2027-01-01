@@ -1,61 +1,34 @@
 ---
 name: which-skill
-description: Help the user pick the right skill when they do not know which one to use, or want to know what skills exist. Use when the user asks "which skill", "what skills do I have", "有没有 skill 能…", "不知道用哪个", "该用什么 skill", or describes a goal and seems unaware a skill fits it. Also when the user says "沉淀", "写个 skill", "记下来", or "save this as a skill" about work just finished — capture it as a new skill (section 5). Searches the local skill catalog first, then asks at most 2-3 clarifying questions and recommends a skill with an exact phrase to say.
+description: 用户询问本机有哪些 Skill、该选哪个 Skill（which skill），或明确要求把刚才的做法沉淀成 Skill（save this as a skill）时使用。
 ---
 
-# Which skill
+# 帮用户选 Skill
 
-Most skills on this machine are hidden from you: every row with `v: "manual"` in the catalog (the large majority) carries `disable-model-invocation: true`, so you cannot see their descriptions and will not think of them on your own. **Never recommend a skill from memory.** Always look it up in the catalog, then confirm by reading the skill itself.
+仅当用户明确要求把经验写成 Skill 时，按 [CAPTURE.md](CAPTURE.md) 处理。普通选型、询问如何沉淀或只说「记下来」都不进入写入流程。
 
-## 1. Search the catalog
+## 查本机
 
-Read `skill_catalog.json` in this skill's own folder (one row per skill: `n` name, `o` origin `pstack`|`matt`, `v` `auto`|`manual`, `d` description). It is generated from the installed skills by the skills-kit's `tools/build_catalog.py` and bundled here on install.
+用本文件所在目录的脚本检索。把 `<目录>` 换成实际路径。选型只读，读候选原文是为了判断用途，执行要有用户另行指示。
 
-Pick candidates by matching the user's goal against the descriptions. For vague phrasing, also check the scenario table at the top of `SKILLS-CN.md` in this folder (the full handbook).
+- 盘点时运行 `python -B "<目录>/search.py"`，按来源概述。用户想了解某类用途时再查那一类。
+- 选型时运行 `python -B "<目录>/search.py" 需求 澄清`，把示例词换成目标里的短词、英文名或本地别名。任一词命中即可，默认返回前 5 项。需要查看更多候选时加 `--limit N`。
+- 脚本优先查同目录的 `skill_catalog.json`，用 `SKILLS-CN.md` 补充中文关键词。目录缺失或无效时会改查同级 Skill。脚本不能运行时，按关键词在同级 `*/SKILL.md` 的文件头里检索，只取命中的条目。
 
-## 2. Narrow with at most three questions
+目录反映最近一次生成时的安装情况。`pstack` 和 `matt` 是两套上游，`mine` 包含本仓库自有及收录项，`other` 是本机其他项。查不到时换短词或英文名，再核对同级目录。只说明实际查过的范围。
 
-Ask only what changes the recommendation. Number the questions and give your recommended answer for each, so "yes" is enough to proceed. Skip questions whose answer you can infer. If the first candidate is clearly right, skip this step and recommend directly.
+## 核对候选
 
-Things that usually matter:
+只读最相关的 `../<安装名>/SKILL.md`，核对触发条件、结果和写入范围。涉及宿主或依赖时，只查同目录 `SKILLS-CN.md` 的「兼容性」相关行。`manual` 提示用户点名，`auto` 允许按描述选择，实际触发取决于客户端。
 
-- **Stage** — still shaping the idea, planning, writing code, verifying, cleaning up, or writing docs for agents.
-- **Clarity** — can the user state the requirement, or only the goal?
-- **Scope** — one file, one feature, the whole project.
-- **Whether the project builds and runs locally** — several verification skills need that.
+- 用户已选体系时，Matt 流程咨询查 `ask-matt`，pstack 咨询查 `poteto-help`，pstack 执行查 `poteto-mode`。已指定具体阶段时直接核对该阶段的 Skill。
+- 开发任务分别判断需求能否在一次会话谈清、实现能否在一次会话完成。方向已定且需要多批开发时查规格和拆单入口。每批只推荐一个执行入口。
+- 本机同名项按安装名区分。`tdd` 和 `teach` 属于 Matt，pstack 对应 `poteto-tdd` 和 `poteto-teach`。文字润色用 `unslop`，界面改版用 `heydamir-unslop`。
 
-## 3. Recommend
+## 给下一句
 
-Give, in this order:
+能判断就直接答。只问会改变选择且无法查明的问题，最多三个，每题附建议答案。
 
-1. **The skill to use**, and one sentence on why it fits.
-2. **The exact phrase to say**, in a quote block, naming the skill. The user must name it; you cannot invoke a manual-only skill yourself.
-3. **What will happen next**, so the user knows what to expect.
-4. **At most two alternatives**, each with the situation where it is the better choice.
-5. **A warning** if the skill is limited in DSH (see the compatibility section of `SKILLS-CN.md` in this folder) or needs extra software.
+给一个首选和理由，再给一句可复制的指令，写明安装名、预期结果和停止条件。保留用户的只读、提交和发布限制。若默认步骤会改文件、提交或对外发布，先点明影响。仅在条件改变会换首选时补充备选。咨询到此结束。
 
-When the user asks "what do I have", answer from the catalog grouped by purpose, not as an alphabetical dump. Mention that every skill marked `manual` in the catalog must be named by the user.
-
-## 4. When nothing fits
-
-If no catalog entry covers the goal, say so plainly and give the best next step you can (do it without a skill, or the closest skill with its gap stated). Then add exactly one sentence, and only in this case: 这类事如果常做，可以沉淀成 skill——说「把刚才的做法沉淀成 skill」即可。Do not repeat the hint on later turns.
-
-## 5. Capture a skill
-
-Triggered by "沉淀", "写个 skill", "记下来", "save this as a skill" about work the user just did with you.
-
-1. If it is not obvious which approach to capture, ask one question: 刚才哪一步值得写成 skill？
-2. Load `writing-for-agents` with the `skill` tool and draft the skill from the user's description of what worked. Keep only text that changes a decision; drop the rest.
-3. Save as `skills\<name>\SKILL.md` in the skills-kit repo: use the current working directory if it contains `tools\install_kit_skills.py`; otherwise ask the user for the repo path once. Add `disable-model-invocation: true` only when the user should always be the one to decide when it runs.
-4. Run `python tools\install_kit_skills.py`, then `python tools\verify_kit.py` and confirm it prints `RESULT: ALL PASS`.
-5. Tell the user: the new skill is visible only in a new session (or after a DSH restart), and `python tools\sync_repo.py` shares it to other machines.
-
-Signals that something is worth capturing, if the user asks: the same instruction given twice; work that outlives the session; the same AI mistake corrected again; a long hunt for the right skill; an approach the user wants to keep.
-
-## 6. Keep the answer short
-
-The user is stuck and wants a next step. A recommendation with one phrase to copy is the whole deliverable. Do not explain the skill system unless asked.
-
-## Catalog maintenance
-
-If `skill_catalog.json` is missing, tell the user to run `python tools/build_catalog.py` and then `python tools/install_kit_skills.py` in the skills-kit folder (the update job does both automatically). As a fallback, read the frontmatter of `~/.agents/skills/*/SKILL.md` directly.
+没有合适项时，说明缺口和可行的下一步。仅在这时提醒一次「这类事如果常做，可以说『把刚才的做法沉淀成 Skill』。」

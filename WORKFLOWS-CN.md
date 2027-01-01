@@ -1,209 +1,83 @@
-# 工作流指引：什么时候用哪个 skill
+# 这次任务该用哪个 Skill
 
-> 配合 [SKILLS-CN.md](SKILLS-CN.md)（全量索引）使用。这份只回答一个问题：**手头的活，该按什么顺序用哪些 skill。**
-> 用法：在对话里说出 skill 名即可，例如「用 grilling 追问我」。除少数几个外，skill 不会自动触发，必须你点名。
+## 先选咨询还是执行
 
-## 先记住这一条
-
-**你装的 99 个 skill 里，模型只能看到 15 个，其余 84 个它根本不知道存在。**
-
-这是 `disable-model-invocation: true` 的效果：防止 84 条描述撑爆上下文。代价是——你不点名，AI 永远不会自己用它们。所以「不知道用哪个」是这套体系的固有问题，不是你的问题。
-
-两个出口：
-
-- 不确定时直接问：**「帮我选个 skill，我想……」**。`which-skill` 会检索全部 99 个再回答。
-- 或者看下面的表。
-
----
-
-## 一、两位作者的思路，以及为什么互补
-
-| | Matt Pocock | 土豆姐（poteto） |
+| 你现在想做什么 | 点名哪个 Skill | 这一步在哪里停 |
 | --- | --- | --- |
-| **组织方式** | 按**失败模式**：每种「AI 常出的错」配一个 skill | 按**原则 + 触发条件**：24 条 principle，每条写明何时适用 |
-| **核心主张** | 先对齐，再动手。他的原话：「每次要改动前都用 grilling」 | 不靠文字约束，靠结构约束。规则要变成类型、lint、测试 |
-| **形态** | 一串独立的工序（grill → spec → tickets → implement） | 一个总入口（poteto-mode）按任务挑 playbook 并调度子代理 |
-| **最擅长的阶段** | 需求澄清、规格化、任务拆分 | 写代码时的判断、验证闭环、防止 AI 重复犯错 |
-| **在 DSH 里** | 基本都能用（为通用 agent 设计） | 约三分之二能用；依赖 Cursor 的部分落空 |
+| 还没选体系，或想查本机其他工具 | `which-skill` | 查本机目录，核对候选原文，给一个首选和可复制的下一句。项目不变 |
+| 只问 Matt 这一步怎么走 | `ask-matt` | 给出下一步和要你决定的事。等你点名执行 |
+| 只问土豆姐的 pstack 怎么用 | `poteto-help` | 给出建议、提示词和原文链接。咨询到此结束 |
+| 已选 pstack，想让 Agent 接手 | `poteto-mode` | 按任务匹配操作手册并执行。只查原因就停在证据，只做计划就停在计划 |
+| 已知道具体步骤 | 直接点名，例如 `grill-with-docs` | 交付该步骤的结果。见[单项索引和兼容性](SKILLS-CN.md) |
 
-**一句话概括区别**：Matt 解决「AI 做的不是我要的」；土豆姐解决「AI 做得对，但做得烂、还会再犯」。
+> 帮我选个 Skill。我想精简仓库里的重复说明，保留原有功能。查本机目录，给一个首选和下一句指令，先不改文件。
 
-两套可以串起来用，下面每条流程都混用了两家。
+**执行前说清允许写到哪里。** 如果只做本地验证，可以加一句「只改本地文件，给我实际命令和结果。不要提交、推送、发议题、开 PR、合并或部署。」如果只想讨论，直接说「只在对话里回答，不写文件」。
 
-### Matt 自己列的四个失败模式（他的一手说法）
+## 需求能否在一次会话里谈清
 
-1. **AI 没做对我想要的** → 用 grilling 让 AI 反过来追问你
-2. **AI 太啰嗦** → 建立共享语言（术语表），一个词代替二十个词
-3. **代码跑不通** → 建立反馈回路：类型、测试（tdd）、调试（diagnosing-bugs）
-4. **搅成一团泥** → 关心设计：`to-spec`、每隔几天跑一次 `improve-codebase-architecture`
+一次会话可以问答多轮。已经能举例说明谁在什么条件下做什么、结果如何验收，就直接判断[一次能否开发完](#一次能否开发完)。
 
-### 土豆姐的「不可协商项」（poteto-mode 里她列的）
-
-- 第一句先复述目标，和满足目标的最小改动
-- 能靠跑一下解决的分歧，就做原型去试，不要问
-- 写代码先说出数据形状；跨函数边界用 `architect`；有争议的设计用 `interrogate`
-- 回复和文档不许有套话（`unslop`、`technical-writing`）
-- 做完之前先证明它能用（`principle-prove-it-works`）
-- 重构、想加抽象时，倾向删除和最小改动（`principle-laziness-protocol`）
-
----
-
-## 二、七条常用流程
-
-每条流程后面的「」里是直接照抄的说法。
-
-### 流程 1：从模糊想法到可执行任务
-
-适用于：想做个东西，但还说不清楚。
-
-```
-grilling  →  to-questionnaire（可选）  →  to-spec  →  to-tickets  →  implement
-```
-
-| 步骤 | skill | 产出 |
+| 现在缺什么 | 怎么做 | 结束条件 |
 | --- | --- | --- |
-| 1 | 「用 grilling 追问我，把这个想法问清楚」 | 一轮轮问答，每个问题带推荐答案，直到达成共识 |
-| 2 | 「用 to-spec 把刚才的讨论整理成规格文档」 | 含背景、术语、边界、验收标准的 spec |
-| 3 | 「用 to-tickets 把 spec 拆成任务」 | 一串能各自独立完成的小任务 |
-| 4 | 「用 implement 做第一个 ticket」 | 代码 |
+| 只想确认 Agent 听懂了 | 用 `in-your-own-words` 复述目标和问题 | 复述符合你的预期。到此停下 |
+| 还有几个规则没定 | 纯讨论用 `grill-me`。项目里需要留记录用 `grill-with-docs`，它会按需写 `GLOSSARY.md` 和架构决策记录 | 已查明能从仓库找到的事实，你确认了关键选择、边界和验收例子 |
+| 有一个问题得试过才知道 | 用 `prototype` 验证一项交互或业务规则。上游会将原型提交到独立分支，在实施议题里留引用 | 得到可复现的结论，带回原讨论 |
+| 方向和关键取舍需要多个会话 | 用 `wayfinder` 在跟踪器里建决策清单。按依赖逐项解决，研究任务可能推送研究分支 | 决策记录足以支持规划，关键问题已解决。此时再估算开发批次 |
 
-- 想法已经比较清楚，只想确认 AI 理解对了 → 把第 1 步换成 `in-your-own-words`，一句话就够。
-- 发现自己缺词汇、描述笨拙 → 第 1 步后加 `reframe`：「用 reframe 给这个项目提炼专业术语」。
-- 项目会持续做下去 → 加 `domain-modeling` 建术语表，这是 Matt 说的「整个仓库里最厉害的技巧」。
-- 需求太大、一次会话做不完 → `handoff`：「用 handoff 写一份交接文档，我要换个新会话继续」。
+`grilling` 是两种访谈入口共用的提问方法。只想用这套方法时才需要直接点名。缺的是别人的信息时，用 `to-questionnaire` 生成问卷文件，收到回复后再继续。
 
-### 流程 2：做一个具体的功能
+> 用 grill-with-docs 和我确定批量导入用户的规则。先查现有实现，再问我重复账号、错误行和部分成功怎么处理。只更新术语和必要的决策记录，列出验收例子后停下。
 
-适用于：需求明确，要动手了。
+## 一次能否开发完
 
-```
-（in-your-own-words）  →  architect 或 codebase-design  →  tdd  →  code-review
-```
+开发要分几批，取决于能否在同一会话完成实现和验证。**需求已定、只是工期长，就直接拆单，无需启动 `wayfinder`。**
 
-- 开工前花十秒确认：「用 in-your-own-words 复述一下你要做什么」
-- 涉及接口或模块划分：「用 architect 先把类型、签名和模块结构画出来」
-- 想让模块设计得更「深」（接口简单、实现藏起来）：「用 codebase-design 看看这个模块怎么改」
-- 写的时候：「用 tdd，先写一个会失败的测试」
-- 写完：「用 code-review 审查这次改动，对照 spec」（这个会自动触发，也可以点名）
+用 Matt 的工程流程前，先看项目有没有配置跟踪器、标签和文档位置。首次配置用 `setup-matt-pocock-skills`，它会写项目指引和 `docs/agents/`。选择本地 Markdown 时，规格和任务单写到 `.scratch/`。选择远端跟踪器时，发布会创建远端记录。
 
-- 不确定 bug 的原因时 `diagnosing-bugs` 会自动触发；想验证一个设计想法 `prototype` 会自动触发；要查文档/API 事实 `research` 会自动触发
-
-### 流程 3：修一个 bug
-
-```
-diagnosing-bugs  →  poteto-tdd 或 tdd  →  （同一个错反复出现 → correct）
-```
-
-- 不确定原因：「用 diagnosing-bugs 排查这个问题」
-- 原因清楚、想稳妥修复：「用 poteto-tdd，先写一个能稳定复现这个 bug 的测试」（土豆姐的 tdd 专门聚焦 bug 修复）
-- **这个错 AI 已经犯过不止一次** → 停下来，别再修代码了：「用 correct 处理这个反复出现的错误」。它会找出是哪一类错，然后在架构、类型、lint、测试这几层里挑最高的一层把它堵死。
-
-### 流程 4：让 AI 做完能自己验证
-
-适用于：项目能在本地跑起来，你受够了每次都要自己测。
-
-```
-create-verification-skill  →  （以后每次）  →  maintain-verification-skill
-```
-
-- 第一次：「用 create-verification-skill 给这个项目建一套验证流程」。它会分析你的项目怎么启动、怎么像用户一样操作、怎么留证据，然后生成一个项目专属的验证 skill。
-- 项目改了几轮之后：「用 maintain-verification-skill 检查验证流程还准不准」。功能地图会随代码变化而过时，这个负责保鲜。
-
-注意：产出会写在项目的 `.cursor\skills\` 目录下（pstack 写死的路径）。
-
-### 流程 5：同一个错 AI 犯了第三次
-
-这是土豆姐那套最有价值的部分。**核心思想：每次纠正 AI，都应该变成一次改进它工作环境的机会。**
-
-```
-correct  →  no-prose  →  principle-encode-lessons-in-structure
-```
-
-按顺序问自己三个问题：
-
-1. **这个错能不能从结构上杜绝？** →「用 correct」。优先级：架构 > 类型 > lint > 测试 > 文档。写文档是最后一招，因为 AI 会忽略文档。
-2. **AGENTS.md 是不是越写越长、却没变好？** →「用 no-prose 审查这个项目的 AGENTS.md」。它会把能变成代码的规则变成代码，然后删掉文字；剩下的文字用对照实验证明值不值得留。
-3. **我是不是在同一条规则上写第二遍了？** → 那就别写了，去加一个 lint 或类型。
-
-### 流程 6：代码越写越乱
-
-```
-improve-codebase-architecture  →  （逐项）codebase-design  →  principle-subtract-before-you-add
-```
-
-- Matt 建议每隔几天跑一次：「用 improve-codebase-architecture 扫一下这个代码库」。它是一份体检报告，不是抢救——它找出候选，不会替你重构。
-- 动手前先想能不能删：「先别加东西，看看有没有能删的」（`principle-subtract-before-you-add`）
-- AI 想加一堆抽象层：「用 principle-laziness-protocol 审视这个改动是不是过度设计了」
-
-### 流程 7：写给 AI 看的东西
-
-```
-writing-for-agents  →  technical-writing  →  unslop
-```
-
-- 写 skill、写 AGENTS.md：「用 writing-for-agents 帮我写这个 skill」（会自动触发）
-- 写文档、PR 描述、提交信息：「用 technical-writing 重写这段」
-- 觉得 AI 的回复一股 AI 味：「用 unslop 把这段重写，去掉套话」
-- 觉得某个页面一股 AI 味：「用 heydamir-unslop 重新设计这个页面，先给我方向」
-
----
-
-## 三、几组容易混淆的，怎么选
-
-| 情况 | 选这个 | 不选那个，因为 |
+| 工作量 | 怎么做 | 结束条件 |
 | --- | --- | --- |
-| 想法模糊，要被追问 | `grilling` | `to-questionnaire` 是把一个决定变成问卷发给**别人**填 |
-| 只想确认 AI 听懂了 | `in-your-own-words` | 一句话的 skill，最快。`grilling` 是完整的一轮轮问答 |
-| 缺专业词汇 | `reframe` | `domain-modeling` 是为**项目**建术语表并写 ADR，更重 |
-| 修 bug 时写测试 | `poteto-tdd` | 聚焦「先复现再修」。`tdd`（Matt 版）是通用的红绿重构 |
-| AI 说话听不懂 | `bro` | 只是让 AI 把**上一条**重说一遍，范围很窄。要让 AI 留下决策记录用 `show-me-your-work`（它维护一份决策日志，不是汇报进度） |
-| 同一个错反复犯 | `correct` | 动手改结构。`no-prose` 是处理**文档**的 |
-| 想知道一个改动或设计哪里会坏 | `interrogate` | 派多个对手去攻破它，每条发现都要有运行结果作证；**只报告，不修** |
-| 一个新设计没有先例，拿不准 | `principle-exhaust-the-design-space` | 做 2–3 个原型并排比较后再定 |
-| 要开很多子代理并行做不同切片 | `swarm` | 按切片分工。`arena` 是同一个任务给多个模型做，评分后选最好的 |
+| 小改动，直接能核对 | 描述改动和检查方法。一个明确行为要测试先行时可直接点名 `tdd` | 受影响的文案、命令输出或业务行为符合预期 |
+| 本次会话能完成 | 沿用当前讨论，用 Matt 的 `implement` 或 pstack 的 `poteto-mode` 做功能。可以省去正式规格和任务单 | 行为测试通过，实际用户路径走通，改动已审查 |
+| 多批开发，自己把握每批范围 | 沿用讨论上下文，用 `to-spec` 确认测试入口并发布规格，再用 `to-tickets` 拆单。已有计划可直接拆单 | 你确认每项交付内容和依赖后才发布任务单。每张都有独立的验收方式 |
+| 只要 pstack 的多阶段计划 | 让 `poteto-mode` 只做 Multi-phase plan。默认写计划文件，必要时先做原型 | 拿到计划路径、先后顺序和每阶段的验证方法，等你要求执行 |
 
----
+### 每批只选一个执行入口
 
-## 四、在 DSH 里要知道的减项
+`implement` 默认会提交到当前分支，审查后再提交修正。`implement-spec` 会创建工作树和集成分支，按跟踪器规则或你的要求创建草稿 PR，审查后转为待审，或直接处理任务单状态。pstack 的 Feature、Bug fix、Refactoring、Perf issue 默认会进入提交和创建 PR 的流程。需要限制时，把边界写进指令。
 
-**能完整用**：Matt 的 36 个几乎全部；土豆姐的 8 个纯提示词 skill（`in-your-own-words`、`reframe`、`sharpen`、`bro`、`correct`、`no-prose`、`poteto-tdd`、`poteto-teach`）和全部 24 个 `principle-*`。
+以导入用户为例，先做「有效文件可以导入」，再分别交付「能定位错误行」和「重复导入不新增账号」。后两项都依赖基本导入功能，彼此没有依赖就可以分开验收。
 
-**功能受限**（在 DSH 里部分步骤会落空）：
+- **逐项验收。** 每张任务单用一个新会话，把规格和当前任务单交给 `implement`。它会用 `tdd` 实现，再用 `code-review` 审查。
+- **整批交付。** 把规格和关联任务单交给 `implement-spec`。它并行处理前置任务已完成的项，在集成分支统一审查。最后按整份规格验收。
+- **两套配合。** 让 Matt 的流程负责讨论和拆单，把选定的任务单直接交给 `poteto-mode`。这批由它负责实施和验证，无需再让 `implement` 做一遍。
 
-| skill | 受限在哪 |
-| --- | --- |
-| `poteto-mode` | 调度子代理、按角色选模型依赖 Cursor，大部分落空。不建议直接点名 |
-| `setup-pstack` | 写的是 Cursor 配置文件，在 DSH 里是空操作（本地补丁已让它不再自动可见） |
-| `arena`、`swarm`、`interrogate` | 用的是 Cursor 的子代理类型和模型名，需要模型临场适配 |
-| `reflect`、`recall`、`automate-me`、`show-me-your-work` | 去读 Cursor 的会话记录目录，基本不可用 |
-| `make-bot-ui` | 依赖 Cursor 的自动化功能，不可用 |
-| `typescript-best-practices` | 靠 Cursor 按文件类型自动触发，需要手动点名 |
-| `statechart` | 需要 TLA+、Lean 4 等重型工具 |
+换目录、换工具或交给别人接手时，用 `handoff` 把已有结论和材料位置写到系统临时目录。下一轮只需要规格和任务单时，直接给出两者的位置。
 
-详见 [SKILLS-CN.md](SKILLS-CN.md) 的兼容性章节。
+> 用 poteto-mode 完成「重复导入不会新增重复账号」这一项。连续导入同一份样例两次，核对用户数、返回结果和错误明细。只做这一项，给出命令和结果，不提交、不推送、不开 PR。
 
-**会自动触发的 14 个**（不用点名，模型自己判断）：`code-review`、`codebase-design`、`diagnosing-bugs`、`domain-modeling`、`grilling`、`perfect-docs`、`pr`、`prototype`、`research`、`tdd`、`wizard`、`writing-for-agents`，以及本仓库自带的选型工具 `which-skill`、教学工具 `socratic-tutor` 和界面去 AI 味的 `heydamir-unslop`。
+## 排查、修复和维护
 
----
+| 目标 | 怎么做 | 结束条件 |
+| --- | --- | --- |
+| 只想弄懂已有项目 | `how` 追踪运行路径，`why` 查提交和 PR 里的依据。也可以让 `poteto-mode` 只做 Investigation | 拿到带出处的解释和仍不确定的部分，代码不变 |
+| 修复难复现的故障 | 用 `diagnosing-bugs` 或 pstack 的 Bug fix。先复现，用运行证据排除假设，再修。能低成本补本地回归测试时可用 `poteto-tdd` | 同一场景修复前失败、修复后通过，能解释根因 |
+| 保持行为不变的重构 | 用 `poteto-mode` 做 Refactoring。先用测试、快照或脚本记录旧行为，再分步改结构 | 用相同输入核对新旧结果，给出等价性证据 |
+| 性能优化 | 用 `poteto-mode` 做 Perf issue。先记录基线，定位瓶颈，再用同一环境和输入复测 | 能复现前后差异。结果不稳定时说明还不能下结论 |
+| 跨模块迁移或长时间执行 | 目标已定且常规手册不适用时，用 `figure-it-out` 先建验证方法，再处理风险最高的未知项。用 `show-me-your-work` 留决策日志 | 每阶段可复查，最后用真实产物核对整体目标，列出未验证项 |
 
-## 五、不知道该用哪个的时候
+> 用 poteto-mode 只查重试后为什么会收到两条通知。按 Investigation 只读追踪发送路径，标出文件和证据。说明哪些还只是推测，先不修。
 
-三种办法，按省事程度排：
+### 什么时候值得多做一步
 
-1. **直接问**：「帮我选个 skill，我想让 AI 改完代码后自己验证」。`which-skill` 会检索全部 99 个，必要时问你两三个问题，然后给你一句可以直接照抄的话。
-2. **看速查表**：[SKILLS-CN.md](SKILLS-CN.md) 第 1 部分，按「我想做什么」查，覆盖 30 多个场景。
-3. **看这份的第二节**：七条流程，看你的活属于哪一条。
+- 接口和数据归属还不清楚时，用 `architect` 比较边界。要让多个候选做同一道题用 `arena`，要分工调查独立部分用 `swarm`。
+- 想找能推翻方案的反例时，用 `interrogate`，要求给出运行证据。对照项目规范和需求审查改动时，用 `code-review` 并指定比较起点。
+- 每次都要亲自点一遍时，用 `create-verification-skill` 写项目验证步骤。功能变化后用 `maintain-verification-skill` 复查。
+- 同类错误反复出现时，用 `retro` 找环境改进项。用 `correct` 把可检测的错误写进类型、检查或测试。`reflect` 可把判断经验整理成已有 Skill 的修改建议。
+- 明确想保留自己的流程时，说「把刚才的做法沉淀成 Skill」。[沉淀说明](skills/which-skill/CAPTURE.md)列出写入、安装、验证和分享边界。
 
----
+## 原作者资料
 
-## 六、给这套体系加东西的时候
+Matt Pocock 的 [ask-matt 选型说明](https://github.com/mattpocock/skills/blob/main/skills/engineering/ask-matt/SKILL.md)解释了会话切分与任务依赖。[大型功能实战](https://www.aihero.dev/watch-me-ship-a-21-000-line-feature-with-mattpocock-skills~ez95n)展示了整批实施。
 
-土豆姐和 Matt 都遵守同一条规矩，值得你也遵守：**能用现有 skill 组合出来的，不要新加 skill。**
-
-- Matt 的原话：「如果这个行为能由现有 skill 组合得到，就不会有新 skill。」
-- 要加的话，先想它属于哪条原则、什么时候触发，描述里写清楚触发条件——因为你加的 skill 如果带了 `disable-model-invocation: true`，就只有描述能让人找到它。
-- 写 skill 本身有专门的 skill：`writing-for-agents`（会自动触发）。
-
----
-
-*来源：Matt Pocock 的 [skills 仓库](https://github.com/mattpocock/skills) README「Why These Skills Exist」与 SCOPE.md；土豆姐的 [pstack](https://github.com/cursor/plugins/tree/main/pstack/skills) 中 `poteto-mode/SKILL.md` 与 `worker.md`；视频《盘点外网AI高手的Skills，解读Matt跟土豆姐AI核心思想》。*
+Lauren Tan（土豆姐）的 [pstack 任务选择指南](https://github.com/cursor/plugins/blob/main/pstack/docs/guide/02-poteto-mode.md)、[复杂任务流程](https://github.com/cursor/plugins/blob/main/pstack/skills/figure-it-out/SKILL.md)和[验证指南](https://github.com/cursor/plugins/blob/main/pstack/docs/guide/06-verify-and-ship.md)说明各手册的适用条件。两套混用是本仓库的实践建议。

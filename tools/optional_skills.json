@@ -1,211 +1,62 @@
 {
   "_readme": [
-    "可选 skill 清单。标记一个 skill 为 optional 后，在不需要它的机器上运行 `python tools/prune_skills.py` 即可删掉，",
-    "减少冗余文件；如果它本来会自动进上下文，删掉后模型也看不到它了。",
-    "",
-    "怎么决定标记谁：tools/skill_deps.py --json 会列出每个 skill 的 referenced_by（谁依赖它）。规则：",
-    "  - referenced_by 非空      -> 不要标记（删了会让别的 skill 坏掉）",
-    "  - in_context 为 true      -> 标记前想清楚，删了模型就不能自动调用它",
-    "  - 两样都不是              -> 可以放心标记",
-    "标记只需要在 optional 里加一行名字，理由写清楚。删掉的 skill 不会被每日更新任务装回来（SKIP_ON_PRUNE 记住了它们）。",
-    "",
-    "这不是「官方建议」：哪些 skill 你用不上只有你知道。下面 default 组里预置的是按客观信号筛出的候选，",
-    "这不是「官方建议」：哪些 skill 你用不上只有你知道。default 组是按客观信号筛出的候选，不是必须删的。受限 skill 的逐个核实与取舍建议见 TODO.md 第 4 节。"
+    "python tools/prune_skills.py 默认只预览。加 --apply 才会把技能移到 build/pruned/。",
+    "--group 可指定一组或多组，--only 可逐个选择含 explicit_only 在内的候选。",
+    "先用 python tools/skill_deps.py --json 核对本机显式引用和自动可见性。工具无法推断所有自然语言依赖。",
+    "本机的 tools/kit_config.local.json 记录 pruned。用 --restore 名称 恢复。平台差异见 SKILLS-CN.md 的「兼容性」。"
   ],
   "groups": {
     "default": {
-      "_why": "实验性（in-progress）或场景很窄的 skill。模型本来就看不到它们（需点名），删掉不影响任何自动可见的能力。这些不是「必须删」，只是删了最不心疼的一批。详见 TODO.md 第 4 节。",
+      "_why": "实验工作流和特定用途的辅助工具。使用这些场景时请保留相应技能。",
       "optional": [
-        {
-          "name": "blast-radius",
-          "size_kb": 8,
-          "reason": "改动影响面分析，依赖 Cursor 子代理。无人依赖"
-        },
-        {
-          "name": "ea",
-          "size_kb": 12,
-          "reason": "实验性（in-progress）；编排其它 skill 的工作流。2026-12-15 上游由 chief-of-staff 改名为 ea"
-        },
-        {
-          "name": "claude-handoff",
-          "size_kb": 6,
-          "reason": "实验性（in-progress）；Claude Code 专用，把会话交接写进 CLAUDE.md"
-        },
-        {
-          "name": "grill-me",
-          "size_kb": 8,
-          "reason": "非代码场景的 grilling；与 grilling（自动可见）功能重叠"
-        },
-        {
-          "name": "ketchup",
-          "size_kb": 6,
-          "reason": "依赖 poteto-mode 的调度和 Cursor 子代理；被 ketchup-video 引用（两个一起删才干净）"
-        },
-        {
-          "name": "loop-me",
-          "size_kb": 4,
-          "reason": "实验性（in-progress）；依赖 Cursor 的 /loop"
-        },
-        {
-          "name": "setup-ts-deep-modules",
-          "size_kb": 10,
-          "reason": "实验性（in-progress）；TS 项目的初始化向导"
-        },
-        {
-          "name": "software-factory",
-          "size_kb": 42,
-          "reason": "实验性（in-progress）；接管整个开发流程的重型工作流"
-        },
-        {
-          "name": "to-questionnaire",
-          "size_kb": 8,
-          "reason": "把问题变成问卷发给别人，使用场景很窄"
-        },
-        {
-          "name": "wait-what",
-          "size_kb": 6,
-          "reason": "实验性（in-progress）；回看会话上下文的辅助"
-        },
-        {
-          "name": "writing-beats",
-          "size_kb": 10,
-          "reason": "实验性（in-progress）；写作风格片段"
-        },
-        {
-          "name": "writing-fragments",
-          "size_kb": 4,
-          "reason": "实验性（in-progress）；写作风格片段"
-        },
-        {
-          "name": "writing-shape",
-          "size_kb": 6,
-          "reason": "实验性（in-progress）；写作风格片段"
-        }
+        {"name": "ea", "reason": "实验性的个人助理工作流"},
+        {"name": "claude-handoff", "reason": "向 Claude Code 交接会话"},
+        {"name": "loop-me", "reason": "安排循环执行的工作"},
+        {"name": "setup-ts-deep-modules", "reason": "初始化 TypeScript 项目的模块约定"},
+        {"name": "software-factory", "reason": "实验性的全流程开发编排"},
+        {"name": "to-questionnaire", "reason": "把待确认事项写成问卷"},
+        {"name": "wait-what", "reason": "回顾当前会话"},
+        {"name": "writing-beats", "reason": "写作片段练习"},
+        {"name": "writing-fragments", "reason": "写作片段练习"},
+        {"name": "writing-shape", "reason": "组织文章结构"}
       ]
     },
     "cursor-only": {
-      "_why": "在 DSH 里受限的 skill，按受限程度分 A/B/C 三级（见每条理由开头，详解在 TODO.md 第 4 节）。A 级确定不可用可删；B 级建议保留；C 级装了软件就能用。其中几项仍被别的 skill 引用，理由里已注明，工具也会拦。",
+      "_why": "沿用原组名。仅在不使用 Cursor 配置、会话记录或对应外部服务时考虑。",
       "optional": [
-        {
-          "name": "arena",
-          "size_kb": 8,
-          "reason": "B 级：多模型评审，用 Cursor 的 Task 和写死的模型名。被 architect、interrogate 引用"
-        },
-        {
-          "name": "automate-me",
-          "size_kb": 8,
-          "reason": "A 级：读 ~/.cursor/projects/、往 ~/.cursor/skills/ 写，本机都没有。只被 recall 引用"
-        },
-        {
-          "name": "figure-it-out",
-          "size_kb": 8,
-          "reason": "不依赖 Cursor 路径或子代理类型，只是绑定 poteto-mode 的流程。被 poteto-mode 引用。可正常使用，删它只是为了精简"
-        },
-        {
-          "name": "interrogate",
-          "size_kb": 8,
-          "reason": "B 级：对手式评审，走 arena 的流程。依赖 arena；只被 poteto-mode、setup-pstack 引用"
-        },
-        {
-          "name": "ketchup-video",
-          "size_kb": 8,
-          "reason": "C 级：把一次工作做成带字幕短视频，依赖 ketchup 和录屏。无人依赖"
-        },
-        {
-          "name": "make-bot-ui",
-          "size_kb": 12,
-          "reason": "A 级：依赖 Cursor 的 automations + webhook + Tailscale。无人依赖"
-        },
-        {
-          "name": "no-comments",
-          "size_kb": 4,
-          "reason": "B 级：主体是提示词，只有派 comment-sicko 子代理那一步是 Cursor 语法。只被 poteto-mode 引用。上游的 agents/comment-sicko.md 当初没装，装上可缓解"
-        },
-        {
-          "name": "poteto-mode",
-          "size_kb": 198,
-          "reason": "在 DSH 里调度能力落空，但工作风格要求和 playbooks/ 是通用文字。【不建议删】no-prose 第 3 步要读它的 playbooks/eval.md；另有 8 个 skill 引用它"
-        },
-        {
-          "name": "recall",
-          "size_kb": 6,
-          "reason": "A 级：读 ~/.cursor/projects/ 的会话转录，本机没有这个目录。Matt 的 teach、triage 会把它当可选的深挖步骤引用"
-        },
-        {
-          "name": "reflect",
-          "size_kb": 6,
-          "reason": "A 级：读 ~/.cursor/skills/，本机没有这个目录。只被 setup-pstack 引用"
-        },
-        {
-          "name": "setup-pstack",
-          "size_kb": 9,
-          "reason": "A 级：只写 ~/.cursor/rules/pstack-models.mdc，DSH 里是空操作（本地补丁已让它不占上下文）。只被 poteto-mode 引用"
-        },
-        {
-          "name": "show-me-your-work",
-          "size_kb": 8,
-          "reason": "A 级：读 ~/.cursor/projects/ 维护决策日志，本机没有这个目录。只被 poteto-mode、figure-it-out 引用"
-        },
-        {
-          "name": "statechart",
-          "size_kb": 735,
-          "reason": "C 级：需要 TLA+（Java）、Lean 4、Node。735KB，约占全部 skill 体积 40%。被 create-formal-verification-skill 引用"
-        },
-        {
-          "name": "swarm",
-          "size_kb": 8,
-          "reason": "B 级：切片并行，用 Cursor 的 Task/cloud 环境。被 technical-writing 引用"
-        }
+        {"name": "automate-me", "reason": "使用 Cursor 的 create-skill 与技能目录"},
+        {"name": "make-bot-ui", "reason": "为 Grok Bot 搭建 webhook 界面，涉及 Tailscale"},
+        {"name": "recall", "reason": "从 Cursor 会话记录重建上下文"},
+        {"name": "reflect", "reason": "把会话经验写入 Cursor 技能目录"},
+        {"name": "setup-pstack", "reason": "设置 Cursor 的 pstack 模型规则"}
       ]
     }
   },
-  "protected": [
-    {
-      "name": "which-skill",
-      "why": "选型工具本身"
-    },
-    {
-      "name": "no-prose",
-      "why": "视频里讲的核心 skill，纯提示词"
-    },
-    {
-      "name": "correct",
-      "why": "核心 skill，被 4 个其它 skill 依赖"
-    },
-    {
-      "name": "reframe",
-      "why": "核心 skill，纯提示词"
-    },
-    {
-      "name": "sharpen",
-      "why": "核心 skill，被 5 个其它 skill 依赖"
-    },
-    {
-      "name": "bro",
-      "why": "核心 skill，纯提示词"
-    },
-    {
-      "name": "in-your-own-words",
-      "why": "核心 skill，纯提示词"
-    },
-    {
-      "name": "poteto-tdd",
-      "why": "核心 skill，纯提示词"
-    },
-    {
-      "name": "poteto-teach",
-      "why": "核心 skill，纯提示词"
-    },
-    {
-      "name": "how",
-      "why": "被 38 个 skill 依赖，是最多被引用的"
-    },
-    {
-      "name": "why",
-      "why": "被 29 个 skill 依赖"
-    }
+  "explicit_only": [
+    {"name": "grill-me", "reason": "无需代码库也可逐轮访谈"},
+    {"name": "poteto-mode", "reason": "提供工程原则、调度入口和其他技能使用的流程文件"},
+    {"name": "show-me-your-work", "reason": "记录长任务的决策和证据，可写本地 TSV"},
+    {"name": "blast-radius", "reason": "分析改动影响范围"},
+    {"name": "arena", "reason": "组织多模型评审"},
+    {"name": "figure-it-out", "reason": "处理没有现成流程的任务"},
+    {"name": "interrogate", "reason": "组织对抗式评审"},
+    {"name": "ketchup", "reason": "总结当前会话的进展与待决事项"},
+    {"name": "ketchup-video", "reason": "生成带字幕的进展视频"},
+    {"name": "no-comments", "reason": "检查代码注释"},
+    {"name": "statechart", "reason": "用本地工具展示 TLA+ 或 Lean 4 检查结果"},
+    {"name": "swarm", "reason": "拆分并行任务"}
   ],
-  "_candidates_not_listed": {
-    "_why": "还有 11 个 principle-* 也是叶子且不自动可见（principle-attack-the-premise、boundary-discipline、exhaust-the-design-space、experience-first、explain-the-number、make-operations-idempotent、never-block-on-the-human、outcome-oriented-execution、separate-before-serializing-shared-state、test-behavior-not-implementation、type-system-discipline）。每个不到 1KB，是土豆姐原则体系的骨架，故意没放进清单。想删可自行加入某个组。"
-  }
+  "protected": [
+    {"name": "which-skill", "why": "本机技能选型和目录"},
+    {"name": "no-prose", "why": "核心工作流"},
+    {"name": "correct", "why": "核心工作流"},
+    {"name": "reframe", "why": "核心工作流"},
+    {"name": "sharpen", "why": "核心工作流"},
+    {"name": "bro", "why": "核心工作流"},
+    {"name": "in-your-own-words", "why": "核心工作流"},
+    {"name": "poteto-tdd", "why": "回归测试工作流"},
+    {"name": "poteto-teach", "why": "解释代码和设计取舍"},
+    {"name": "how", "why": "解释运行过程"},
+    {"name": "why", "why": "追溯决策依据"}
+  ]
 }

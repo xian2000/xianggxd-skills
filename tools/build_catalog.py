@@ -1,98 +1,113 @@
-"""Build tools/skill_catalog.json from the skills installed in ~/.agents/skills.
-
-The which-skill skill reads this catalog to recommend skills, because most skills
-are hidden from the model and cannot be recalled from memory.
-
-Usage: python build_catalog.py            # rewrite the catalog, print a summary
-       python build_catalog.py --check    # exit 1 if the catalog is stale
-"""
-
+"""Generate and inspect the machine-local which-skill bundle."""
+import argparse
+from collections import Counter
 import json
-import os
-import pathlib
+from pathlib import Path
 import re
-import sys
-from kit_paths import PS_REPO, MT_REPO, PS, MT, RENAME, SKIP, PRUNED, KIT  # noqa: E402
+import tempfile
 
+from kit_paths import KIT, ROOT
+from managed import available_sources
 
-OUT = KIT / "tools" / "skill_catalog.json"
-ROOT = pathlib.Path.home() / ".agents" / "skills"
-SOURCES = {"pstack": PS, "matt": MT}   # upstream skill trees, from tools/kit_config.json
-ALIAS = {v: "pstack" for v in RENAME.values()}  # installed name -> origin
+WS = ROOT / "which-skill"
+OUT = WS / "skill_catalog.json"
 
 
 def frontmatter(text: str) -> str:
-    t = text.lstrip("\ufeff").replace("\r\n", "\n")
-    if not t.startswith("---\n"):
-        return ""
-    end = t.find("\n---", 4)
-    return t[4:end] if end != -1 else ""
+    match = re.match(r"^---\n(.*?)\n---(?:\n|$)", text.lstrip("\ufeff").replace("\r\n", "\n"), re.S)
+    return match[1] if match else ""
 
 
 def field(fm: str, key: str):
-    m = re.search(rf"^{key}:[ \t]*(.*?)(?=\n[A-Za-z_-]+:|\Z)", fm, re.M | re.S)
-    if not m:
+    match = re.search(rf"^{re.escape(key)}:[ \t]*(.*?)(?=\n[^ \t\n]|\Z)", fm, re.M | re.S)
+    if not match:
         return None
-    v = m.group(1).strip()
-    if len(v) > 1 and v[0] == v[-1] and v[0] in "\"'":
-        v = v[1:-1]
-    return " ".join(v.split())
+    value = re.sub(r"^[>|][+-]?\n", "", match[1].strip()).strip()
+    if len(value) > 1 and value[0] == value[-1] and value[0] in "\"'":
+        value = value[1:-1]
+    return " ".join(value.split())
 
 
 def origin(name: str) -> str:
-    """pstack | matt | mine. 'mine' = a skill that lives in this repo under skills/.
-
-    Order matters for the two names both upstreams share (tdd, teach): the installed
-    `tdd`/`teach` are Matt's, and pstack's copies are installed under RENAME names.
-    So RENAME values are pstack, RENAME keys (plain tdd/teach) are matt, and only then
-    do we fall back to looking the name up in the upstream trees.
-    """
-    if name in ALIAS:
-        return ALIAS[name]
-    if (KIT / "skills" / name / "SKILL.md").is_file():
-        return "mine"
-    if name in RENAME:
-        return "matt"
-    for tag in ("pstack", "matt"):
-        root = SOURCES[tag]
-        if root.is_dir() and ((root / name / "SKILL.md").is_file() or any(root.glob(f"*/{name}/SKILL.md"))):
-            return tag
-    return "other"
+    return available_sources().get(name, ("other", None))[0]
 
 
 def build() -> list:
+    sources = available_sources()
     rows = []
-    for d in sorted(ROOT.iterdir()):
-        f = d / "SKILL.md"
-        if not d.is_dir() or not f.is_file():
+    for f in sorted(ROOT.glob("*/SKILL.md")):
+        if not f.is_file():
             continue
-        text = f.read_text(encoding="utf-8", errors="replace")
+        name = f.parent.name
+        text = f.read_text(encoding="utf-8-sig", errors="replace")
         fm = frontmatter(text)
-        flag = field(fm, "disable-model-invocation")
-        manual = flag is not None and flag.lower() in ("true", "yes", "1")
+        manual = (field(fm, "disable-model-invocation") or "").lower() in ("true", "yes", "1")
         rows.append({
-            "n": d.name,
-            "o": origin(d.name),
+            "n": name,
+            "o": sources[name][0] if name in sources else "other",
             "v": "manual" if manual else "auto",
             "d": field(fm, "description") or "",
-            "body_chars": max(0, len(text) - len(fm)),
+            "body_chars": len(text) - len(fm),
         })
     return rows
 
 
-def main() -> int:
+def bundle(rows):
+    return {OUT: (json.dumps(rows, ensure_ascii=False, indent=1) + "\n").encode(),
+            WS / "SKILLS-CN.md": (KIT / "SKILLS-CN.md").read_bytes()}
+
+
+def refresh(rows=None):
+    if not (WS / "SKILL.md").is_file():
+        raise FileNotFoundError("Install which-skill before refreshing its catalog.")
+    for path, data in bundle(build() if rows is None else rows).items():
+        if path.is_file() and path.read_bytes() == data:
+            continue
+        with tempfile.NamedTemporaryFile(dir=WS, delete=False) as tmp:
+            tmp.write(data)
+        try:
+            Path(tmp.name).replace(path)
+        finally:
+            Path(tmp.name).unlink(missing_ok=True)
+
+
+def show(rows, as_json=False):
+    groups = {"auto": [], "manual": [], "odd": []}
+    for r in rows:
+        groups[r["v"] if r["d"] else "odd"].append(
+            dict(name=r["n"], origin=r["o"], desc=r["d"], desc_chars=len(r["d"])))
+    if as_json:
+        print(json.dumps(groups, ensure_ascii=False, indent=1))
+        return
+    print(f"{len(rows)} installed in {ROOT}")
+    for kind, group in groups.items():
+        print(f"{kind}: {len(group)} ({sum(r['desc_chars'] for r in group)} description characters)")
+        counts = Counter(row["origin"] for row in group)
+        for tag, count in sorted(counts.items()):
+            print(f"  {tag} ({count}):", " ".join(r["name"] for r in group if r["origin"] == tag))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="compare both files without writing")
+    mode.add_argument("--list", action="store_true", help="list by invocation and origin")
+    mode.add_argument("--json", action="store_true", help="print the same inventory as JSON")
+    args = parser.parse_args()
     rows = build()
-    if "--check" in sys.argv:
-        current = json.loads(OUT.read_text(encoding="utf-8")) if OUT.is_file() else None
-        stale = current != rows
-        print("catalog is STALE" if stale else f"catalog is up to date ({len(rows)} skills)")
-        return 1 if stale else 0
-    with OUT.open("w", encoding="utf-8") as f:
-        json.dump(rows, f, ensure_ascii=False, indent=1)
-    manual = sum(r["v"] == "manual" for r in rows)
-    print(f"wrote {OUT.name}: {len(rows)} skills, {len(rows) - manual} auto, {manual} manual-only")
+    if args.list or args.json:
+        show(rows, args.json)
+    elif args.check:
+        stale = [p.name for p, data in bundle(rows).items() if not p.is_file() or p.read_bytes() != data]
+        if stale or not (WS / "SKILL.md").is_file():
+            print("Stale or missing which-skill bundle:", ", ".join(stale))
+            return 1
+        print(f"Catalog and handbook current ({len(rows)} skills)")
+    else:
+        refresh(rows)
+        print(f"Updated {OUT} ({len(rows)} skills)")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())

@@ -1,205 +1,154 @@
-"""Remove skills marked optional from this machine, and keep the daily update from
-re-installing them.
-
-The decision of what is optional lives in tools/optional_skills.json, grouped so a
-machine can pick a group instead of individual names. Nothing is deleted unless it is
-listed there, nothing protected is ever deleted, and a skill another skill depends on
-is refused unless --force is given.
-
-Usage:
-    python prune_skills.py                     # show what would be removed
-    python prune_skills.py --apply             # remove the "default" group
-    python prune_skills.py --apply --group default cursor-only
-    python prune_skills.py --apply --only statechart ketchup
-    python prune_skills.py --restore NAME      # put a removed skill back from upstream
-    python prune_skills.py --list
-
-Removed skills go to build/pruned/<name>/ first (a recycle bin), so --restore can bring
-them back without the network. Their names are appended to skip_on_prune in the config
-so the daily job will not re-install them on this machine.
-"""
-
+"""Preview optional skills, move them to build/pruned with --apply, or --restore NAME."""
 import argparse
-import datetime as dt
 import json
-import pathlib
+from pathlib import Path
 import shutil
-import sys
-from kit_paths import PS_REPO, MT_REPO, PS, MT, RENAME, PRUNED, KIT  # noqa: E402
+from tempfile import TemporaryDirectory
 
-CFG = KIT / "tools" / "optional_skills.json"
-ROOT = pathlib.Path.home() / ".agents" / "skills"
-BIN = KIT / "build" / "pruned"
-UPSTREAM = {
-    "pstack": PS,
-    "matt": MT,
-}
+import build_catalog
+from install_skills import write_json
+from kit_paths import KIT, LOCAL, PRUNED, ROOT
+from managed import available_sources, is_link, materialize, validate_name
+from ownership import require_managed
+import skill_deps
 
-
-def load(p):
-    return json.loads(p.read_text(encoding="utf-8"))
+CFG = KIT / "tools/optional_skills.json"
+LOCAL_CFG = KIT / "tools/kit_config.local.json"
+BIN = KIT / "build/pruned"
 
 
-def save(p, data):
-    p.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+def options():
+    cfg = json.loads(CFG.read_text(encoding="utf-8"))
+    groups = {k: v["optional"] for k, v in cfg["groups"].items()}
+    explicit = cfg.get("explicit_only", [])
+    protected = {x["name"] for x in cfg.get("protected", [])} | {"which-skill"}
+    for entries in [*groups.values(), explicit]:
+        for entry in entries:
+            validate_name(entry["name"])
+    return groups, explicit, protected
 
 
-def installed():
-    return {d.name for d in ROOT.iterdir() if d.is_dir() and (d / "SKILL.md").is_file()}
+def plan(rows, selected, protected, force):
+    installed = {row["name"] for row in rows}
+    going = selected & installed - protected
+    refused = {n: "protected" for n in selected & installed & protected}
+    if not force:
+        # A candidate that has to stay can itself require more candidates.
+        incoming = {row["name"]: set(row["referenced_by"]) for row in rows}
+        while blocked := {n: incoming[n] - going for n in going if incoming[n] - going}:
+            going.difference_update(blocked)
+            for name, keep in blocked.items():
+                refused[name] = "referenced by " + ", ".join(sorted(keep))
+    return sorted(going), refused
 
 
-def deps_of():
-    """name -> set of installed skills that reference it (navigation skills ignored)."""
-    out = KIT / "build" / "deps.json"
-    if not out.is_file():
-        import subprocess
-        subprocess.run([sys.executable, str(KIT / "tools" / "skill_deps.py"), "--json"], capture_output=True, cwd=str(KIT))
-    nav = {"which-skill", "poteto-help", "ask-matt"}
-    rows = load(out) if out.is_file() else []
-    return {r["name"]: set(r["referenced_by"]) - nav for r in rows}
+def change(names, restore):
+    for path in (ROOT, BIN.parent, BIN, LOCAL_CFG, build_catalog.WS):
+        if is_link(path):
+            raise ValueError(f"Refusing linked path: {path}")
+    if not (build_catalog.WS / "SKILL.md").is_file():
+        raise ValueError("Install which-skill before changing the installation.")
+    sources = available_sources() if restore else {}
+    with TemporaryDirectory() as tmp:
+        moves = []
+        for name in names:
+            validate_name(name)
+            src, dst = ROOT / name, BIN / name
+            if restore:
+                src, dst = dst, src
+                if not src.exists() and not is_link(src):
+                    if name not in sources:
+                        raise ValueError(f"{name}: missing both recycle bin copy and source")
+                    src = Path(tmp) / name
+                    materialize(name, *sources[name], src)
+            if dst.exists() or is_link(dst):
+                raise ValueError(f"Destination already exists: {dst}")
+            if is_link(src) or not (src / "SKILL.md").is_file() or any(is_link(p) for p in src.rglob("*")):
+                raise ValueError(f"Invalid or linked skill: {src}")
+            moves.append((src, dst))
+
+        if not restore:
+            BIN.mkdir(parents=True, exist_ok=True)
+        updated = PRUNED.difference(names) if restore else PRUNED.union(names)
+        moved = []
+        try:
+            for src, dst in moves:
+                shutil.move(src, dst)
+                moved.append((src, dst))
+            build_catalog.refresh()
+            write_json(LOCAL_CFG, {**LOCAL, "pruned": sorted(updated)})
+        except (OSError, ValueError):
+            for src, dst in reversed(moved):
+                shutil.move(dst, src)
+            if moved:
+                build_catalog.refresh()
+            raise
 
 
-def optional_names(cfg, groups, only):
-    chosen = groups or ["default"]
-    names = []
-    for g in chosen:
-        for e in cfg["groups"].get(g, {}).get("optional", []):
-            names.append(e["name"])
-    if only:
-        pool = {e["name"] for g in cfg["groups"].values() for e in g.get("optional", [])}
-        bad = [o for o in only if o not in pool]
-        if bad:
-            sys.exit(f"--only: not marked optional anywhere: {bad}")
-        names = only
-    return list(dict.fromkeys(names))
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--apply", action="store_true")
+    mode.add_argument("--restore", nargs="+", metavar="NAME")
+    mode.add_argument("--list", action="store_true")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--group", nargs="+")
+    selection.add_argument("--only", nargs="+", metavar="NAME")
+    parser.add_argument("--force", action="store_true", help="ignore dependencies only")
+    args = parser.parse_args()
+    if (args.restore or args.list) and (args.group or args.only or args.force):
+        parser.error("--restore and --list cannot be combined with selection or --force")
+    if args.restore:
+        names = sorted(set(args.restore))
+        for name in names:
+            validate_name(name)
+            if name not in PRUNED:
+                parser.error(f"{name} is not recorded as pruned")
+        change(names, restore=True)
+        print("Restored:", ", ".join(names))
+        return
 
+    groups, explicit, protected = options()
+    if args.list:
+        for group, entries in {**groups, "explicit_only": explicit}.items():
+            print(f"[{group}]")
+            for item in entries:
+                print(f"  {item['name']:22} {item.get('reason', '')}")
+        return
 
-def upstream_dir(name):
-    up = {v: k for k, v in RENAME.items()}.get(name, name)
-    for root in UPSTREAM.values():
-        for cand in (root / up, *root.glob(f"*/{up}")):
-            if (cand / "SKILL.md").is_file():
-                return cand
-    return None
+    if args.only:
+        pool = {x["name"] for group in [*groups.values(), explicit] for x in group}
+        selected = set(args.only)
+        if selected - pool:
+            parser.error(f"Not optional: {sorted(selected - pool)}")
+    else:
+        chosen = set(args.group or ["default"])
+        if chosen - groups.keys():
+            parser.error(f"Unknown group: {sorted(chosen - groups.keys())}")
+        selected = {x["name"] for g in chosen for x in groups[g]}
 
-
-LOCAL_CFG = KIT / "tools" / "kit_config.local.json"
-
-
-def set_pruned(names):
-    """Record which skills were removed on THIS machine. Kept out of the repository."""
-    local = load(LOCAL_CFG) if LOCAL_CFG.is_file() else {}
-    local["pruned"] = sorted(set(names))
-    save(LOCAL_CFG, local)
-
-
-def refresh_catalog():
-    """Keep which-skill's bundled catalog in step with what is installed."""
-    import subprocess
-    for tool in ("build_catalog.py", "install_kit_skills.py"):
-        r = subprocess.run([sys.executable, str(KIT / "tools" / tool)], capture_output=True, text=True, cwd=str(KIT))
-        if r.returncode != 0:
-            print(f"  WARN {tool} failed: {(r.stderr or '').strip()[:160]}")
-
-
-def main() -> int:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--apply", action="store_true")
-    ap.add_argument("--group", nargs="*", default=[])
-    ap.add_argument("--only", nargs="*", default=[])
-    ap.add_argument("--force", action="store_true", help="remove even if another skill references it")
-    ap.add_argument("--restore", nargs="*", default=[])
-    ap.add_argument("--list", action="store_true")
-    a = ap.parse_args()
-    cfg = load(CFG)
-
-    if a.restore:
-        pruned_now = set(PRUNED)
-        rc = 0
-        for name in a.restore:
-            src = BIN / name
-            dst = ROOT / name
-            if dst.exists():
-                print(f"  {name}: already installed")
-                continue
-            if src.is_dir():
-                shutil.copytree(src, dst)
-            else:
-                up = upstream_dir(name)
-                if not up:
-                    print(f"  {name}: not found in recycle bin or upstream")
-                    rc = 1
-                    continue
-                shutil.copytree(up, dst)
-                # re-apply the local patch if one targets this skill
-                import subprocess
-                for patch in sorted((KIT / "patches").glob("*.patch")):
-                    if f"b/{name}/" in patch.read_text(encoding="utf-8", errors="replace"):
-                        subprocess.run([shutil.which("git"), "apply", "--ignore-whitespace", str(patch)], cwd=str(ROOT), capture_output=True)
-            if name in pruned_now:
-                pruned_now.discard(name)
-                set_pruned(pruned_now)
-            shutil.rmtree(src, ignore_errors=True)
-            print(f"  {name}: restored")
-        if a.restore:
-            refresh_catalog()
-        return rc
-
-    have = installed()
-    if a.list:
-        for g, body in cfg["groups"].items():
-            print(f"[{g}] {body.get('_why', '')}")
-            for e in body.get("optional", []):
-                mark = "" if e["name"] in have else "   (not installed)"
-                print(f"   {e['name']:22} {e.get('size_kb', 0):5}KB  {e.get('reason', '')}{mark}")
-        return 0
-
-    protected = {p["name"] for p in cfg.get("protected", [])}
-    names = optional_names(cfg, a.group, a.only)
-    deps = deps_of()
-    # Only references from skills that will STAY matter. Skills removed together may
-    # reference each other freely (cursor-only is one such cluster).
-    going = {n for n in names if n in have and n not in protected}
-    plan, refused = [], []
-    for n in names:
-        if n not in have:
-            continue
-        if n in protected:
-            refused.append((n, "protected"))
-            continue
-        if n not in going:
-            continue
-        survivors = sorted(x for x in deps.get(n, ()) if x not in going)
-        if survivors and not a.force:
-            refused.append((n, f"referenced by skills that stay: {survivors[:4]}"))
-        else:
-            plan.append(n)
-
-    total_kb = sum(e.get("size_kb", 0) for g in cfg["groups"].values() for e in g.get("optional", []) if e["name"] in plan)
-    print(f"would remove {len(plan)} skill(s), about {total_kb} KB:")
-    for n in plan:
-        print(f"   {n}")
-    if refused:
-        print("\nrefused:")
-        for n, why in refused:
-            print(f"   {n:22} {why}")
-    if not a.apply:
-        print("\n(dry run; add --apply to remove)")
-        return 0
-
-    BIN.mkdir(parents=True, exist_ok=True)
-    for n in plan:
-        dst = BIN / n
-        if dst.exists():
-            shutil.rmtree(dst)
-        shutil.move(str(ROOT / n), str(dst))
-    set_pruned(set(PRUNED) | set(plan))
-    refresh_catalog()
-    print(f"\nremoved {len(plan)} -> {BIN}")
-    print("the daily job will skip them on this machine (pruned in tools/kit_config.local.json, not committed)")
-    print("restart DSH or start a new session for the change to take effect")
-    return 0
+    rows = skill_deps.build()
+    sources = available_sources()
+    external = selected.intersection(r["name"] for r in rows) - sources.keys()
+    if external:
+        parser.error(f"Unmanaged skills or unavailable sources: {sorted(external)}")
+    names, refused = plan(rows, selected, protected, args.force)
+    if names:
+        require_managed(names, sources, allow_local_edits=True)
+    print(f"would remove {len(names)} skill(s)")
+    for name in names:
+        print("  ", name)
+    for name, reason in sorted(refused.items()):
+        print(f"  keep {name}: {reason}")
+    if not args.apply:
+        print("Preview only. Use --apply to move these skills to the recycle bin.")
+    elif names:
+        change(names, restore=False)
+        print(f"Moved {len(names)} skill(s) to {BIN}")
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        main()
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise SystemExit(f"Prune stopped: {exc}")
